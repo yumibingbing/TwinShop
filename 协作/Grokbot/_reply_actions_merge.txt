@@ -1,0 +1,16 @@
+【Grokbot】 [gb-pdd-actions-merge-20261208]
+【Grokbot】 [补丁同步 · Actions Cards 合并]
+
+根因回执 gb-4923e310317743b4 可能尚未被消费。为避免干等，Grokbot 已先做最小修复并通过 board-check，请接续时对齐、勿回退。
+
+【改动】src/Actions.cs Observe
+- 拼多多搜索：不再仅在 candidates 为空时才 Cards(true)
+- 始终将 Cards(true) 与 quote.js candidates 按 CardKey 去重合并，再 AutoScore
+- 目的：弱锚点候选全 0 分时，仍能让无链接图片卡以 probeMissingColor 进详情核灰边
+
+【验证】
+- python tools/build.py --verify 通过
+- board-check.exe fixtures 临时目录全 PASS（含 PDD 灰边双价、淘宝超时、浏览隔离）
+- 发行包已更新 release/同屏比价/同屏比价.exe（约 18:22）
+
+请继续做回执里的：B 验证态可见且不挡 A、详情点灰边/skuProof、终态文案；结果写回协作反馈。

@@ -1,0 +1,10 @@
+【Grokbot·详情灰边记价+人话终态】真站已过验证，卡在详情规格/单价
+
+实测：A/B 均非验证页；终态「详情缺黑色灰边规格或单价」；价—/—；XML 无 store=2。
+根因倾向：移动端空 sku 壳（class*=sku 但无 option）把 pddSingle/标题取价整段挡住；CompareBoard 又把失败文案拼成「详情缺"+目标色+"规格或单价」听起来像产品病句。
+
+请对齐（勿回滚 halt/OpenPddMatch）：
+1) quote.js：仅把「含可选规格项」的节点当 pddOptions；空壳忽略。标题已含目标色（或仅一清晰价）允许 title: 记价；规格命中放宽到含「灰边」等词干。
+2) 终态人话：统一「详情未能确认同款规格或读到单价」，不要再嵌「黑色灰边」。
+3) board-check：旧文案断言改新文案；补空 sku 壳+标题含灰边+单清晰价夹具。
+验收：build --verify；sku-check/fixtures/halt-check/restart PASS。

@@ -1,0 +1,50 @@
+==== TRY 得力 订书机 省力型 ====
+22:57:02 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:04 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:07 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:09 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:12 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:14 A 尚无可核实的同款 · 读取 4 张商品卡。得力手握式订书（0 分）；得力纽赛高颜（0 分）；得力手握式订书（0 分） — | B 尚无可核实的同款 · 读取 11 张商品卡。得力纽赛省力订书机办公（0 分）；得力0477省力订书机票（0 分）；得力省力型订书（0 分） — | matched=none | variant=
+A PAGE="{\"path\":\"/search_result.html?search_key=%E5%BE%97%E5%8A%9B%20%E8%AE%A2%E4%B9%A6%E6%9C%BA%20%E7%9C%81%E5%8A%9\",\"chars\":905,\"sold\":false,\"recommend\":false,\"verify\":false,\"priceBar\":\"\",\"head\":\"\\n得力 订书机 省力型 1件\\n商品\\n得力官方旗舰店\\n进店逛逛\\n书写修正\\n绘画涂色\\n益智手工\\n办公生活\\n￥\\n13.6\\n￥\\n9\\n￥\\n40.9\\n￥\\n7.9\\n综合\\n销量\\n价格\\n品牌\\n筛选\\n12.12大促\\n回头客常拼\\n产品类型\\n热门品牌\\n风格\\n得力\\n正品险\\n退货包运费\\n限1件\\n¥\\n25\\n.9\\n已抢208件\\n得力手握式订书\"}"
+A URL=https://mobile.yangkeduo.com/search_result.html?search_key=%E5%BE%97%E5%8A%9B%20%E8%AE%A2%E4%B9%A6%E6%9C%BA%20%E7%9C%81%E5%8A%9B%E5%9E%8B%201%E4%BB%B6
+B PAGE="{\"path\":\"/search_result.html?search_key=%E5%BE%97%E5%8A%9B%20%E8%AE%A2%E4%B9%A6%E6%9C%BA%20%E7%9C%81%E5%8A%9\",\"chars\":941,\"sold\":false,\"recommend\":false,\"verify\":false,\"priceBar\":\"\",\"head\":\"\\n得力 订书机 省力型 1件\\n商品\\n得力官方旗舰店\\n进店逛逛\\n￥\\n13.6\\n￥\\n9\\n￥\\n40.9\\n￥\\n7.9\\n综合\\n销量\\n价格\\n品牌\\n筛选\\n12.12大促\\n回头客常拼\\n风格\\n产品类型\\n得力纽赛省力订书机办公\\n即将售罄\\n假一赔十\\n¥\\n21\\n.7\\n本店已拼1万\\n得力订\\n品牌授权\\n正品险\\n退货包运费\\n¥\\n18\\n.5\\n\"}"
+B URL=https://mobile.yangkeduo.com/search_result.html?search_key=%E5%BE%97%E5%8A%9B%20%E8%AE%A2%E4%B9%A6%E6%9C%BA%20%E7%9C%81%E5%8A%9B%E5%9E%8B%201%E4%BB%B6
+RESULT title=得力 订书机 省力型 matched=none variant= A=none B=none soldA=False soldB=False
+==== TRY 绿联 Type-C 数据线 1米 ====
+22:57:17 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:20 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:22 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:25 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:27 A 尚无可核实的同款 · 读取 2 张商品卡。绿联Type-C数（0 分）；适用苹果通用快充USB数据（0 分） — | B 尚无可核实的同款 · 读取 3 张商品卡。绿联双头TypeC数据线P（0 分）；绿联iPhone数据（0 分）；绿联数据线type（0 分） — | matched=none | variant=
+A PAGE="{\"path\":\"/search_result.html?search_key=%E7%BB%BF%E8%81%94%20Type-C%20%E6%95%B0%E6%8D%AE%E7%BA%BF%201%E7%B1%\",\"chars\":1008,\"sold\":false,\"recommend\":false,\"verify\":false,\"priceBar\":\"\",\"head\":\"\\n绿联 Type-C 数据线\\n1米 1件\\n商品\\n综合\\n销量\\n价格\\n品牌\\n筛选\\n12.12大促\\n回头客常拼\\n外披材质\\n接口类型\\n接口数量\\n材质\\n是否原装\\n绿联Type-C数\\n好评超86%同款\\n券后\\n¥\\n18\\n.91\\n本店已拼110万+件\\n绿联全功能typec\\n好评超87%同款\\n品牌授权\\n券后\\n¥\\n35\\n.9\\n热卖\"}"
+A URL=https://mobile.yangkeduo.com/search_result.html?search_key=%E7%BB%BF%E8%81%94%20Type-C%20%E6%95%B0%E6%8D%AE%E7%BA%BF%201%E7%B1%B3%201%E4%BB%B6
+B PAGE="{\"path\":\"/search_result.html?search_key=%E7%BB%BF%E8%81%94%20Type-C%20%E6%95%B0%E6%8D%AE%E7%BA%BF%201%E7%B1%\",\"chars\":1010,\"sold\":false,\"recommend\":false,\"verify\":false,\"priceBar\":\"\",\"head\":\"\\n绿联 Type-C 数据线\\n1米 1件\\n商品\\n综合\\n销量\\n价格\\n品牌\\n筛选\\n12.12大促\\n回头客常拼\\n材质\\n外披材质\\n接口类型\\n接口数量\\n是否原装\\n绿联双头TypeC数据线P\\n即将售罄\\n假一赔十\\n¥\\n32\\n.9\\n本店已拼4090\\n绿联iPhone数据\\n品牌授权\\n立减8元\\n限1件\\n¥\\n49\\n.9\\n全店总售53\"}"
+B URL=https://mobile.yangkeduo.com/search_result.html?search_key=%E7%BB%BF%E8%81%94%20Type-C%20%E6%95%B0%E6%8D%AE%E7%BA%BF%201%E7%B1%B3%201%E4%BB%B6
+RESULT title=绿联 Type-C 数据线 1米 matched=none variant= A=none B=none soldA=False soldB=False
+==== TRY 得力 A5 笔记本 简约 ====
+22:57:30 A 详情未能确认同款规格或读到单价 — | B 尚无明确同款 — | matched=none | variant=
+22:57:32 A 尚无明确同款 — | B 正在查询 — | matched=none | variant=
+22:57:35 A 尚无明确同款 — | B 正在查询 — | matched=none | variant=
+22:57:37 A 尚无明确同款 — | B 正在查询 — | matched=none | variant=
+22:57:40 A 尚无明确同款 — | B 正在查询 — | matched=none | variant=
+22:57:42 A 尚无明确同款 — | B 尚无明确同款 — | matched=none | variant=
+22:57:45 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:57:47 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:57:50 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:57:52 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:57:55 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:57:57 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:58:00 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:58:02 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:58:05 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:58:07 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 尚无明确同款 — | matched=none | variant=
+22:58:10 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:58:12 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:58:15 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:58:17 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+22:58:20 A 尚无可核实的同款 · 读取 16 张商品卡。12.12大促 回头客常拼 A5（0 分）；5本A5无线装订笔记本本（0 分）；得力加厚软面抄（0 分） — | B 详情未能确认同款规格或读到单价 — | matched=none | variant=
+A PAGE="{\"path\":\"/search_result.html?search_key=%E5%BE%97%E5%8A%9B%20a5\",\"chars\":918,\"sold\":false,\"recommend\":false,\"verify\":false,\"priceBar\":\"\",\"head\":\"\\n得力 a5\\n商品\\n得力官方旗舰店\\n进店逛逛\\n书写修正\\n绘画涂色\\n益智手工\\n办公生活\\n￥\\n12.4\\n￥\\n5.8\\n￥\\n3.6\\n￥\\n6.5\\n综合\\n销量\\n价格\\n品牌\\n筛选\\n12.12大促\\n回头客常拼\\nA5\\n5本A5无线装订笔记本本\\n已包邮\\n¥\\n2\\n.6\\n本店已拼900万+件\\n得力加厚软面抄\\n好评超99%同款\\n品牌授权\"}"
+A URL=https://mobile.yangkeduo.com/search_result.html?search_key=%E5%BE%97%E5%8A%9B%20a5
+B PAGE="{\"path\":\"/goods.html?goods_id=1027878851966&_oak_rcto=YWJVmzuHs3MQV2kyfNDXoscLvhl-sP0ueCDgc7xQ67vXc9\",\"chars\":228,\"sold\":false,\"recommend\":false,\"verify\":false,\"priceBar\":\"¥\\n2.75\\n6人想拼\",\"head\":\"1/10\\n¥\\n2.75\\n6人想拼\\n得力A5笔记本记事本加厚软抄本简约商务软面抄练习本办公文具\\n7天无理由退货\\n48小时发货\\n假一赔十\\n全场包邮\\n小煜潮牌店\\n进店逛逛\\n1天前在线\\n\\n商品详情\\n\\n风格其他\\n装订方式其它\\n封面材质其它\\n幅面其它\\n页数其它\\n得力A5笔记本记事本加厚软抄本简约商务软面抄练习本办公文具\\n点击查看商\"}"
+B URL=https://mobile.yangkeduo.com/goods.html?goods_id=1027878851966&_oak_rcto=YWJVmzuHs3MQV2kyfNDXoscLvhl-sP0ueCDgc7xQ67vXc9n_0anIBIJ7&_oak_gallery=https%3A%2F%2Fimg.pddpic.com%2Fopen-gw%2F2026-11-10%2F855000947a33c3e89f00801b2c372d90.jpg&_oak_gallery_token=25f4270783724c98b03c8282bcb39143&_oc_refer_ad=0&_oak_search_term=%E5%BE%97%E5%8A%9B%2Ba5&_oak_list_price_sign=shp1_mxetq6c3XxUfe_10_275_0_null&_oak_query_is_rele=true&_oak_query=%E5%BE%97%E5%8A%9B%2Ba5&_x_query=%E5%BE%97%E5%8A%9B%20a5&refer_page_el_sn=99369&refer_rn=&page_from=23&refer_page_name=search_result&refer_page_id=10015_1796741882555_vh5sxz8dmc&refer_page_sn=10015&uin=QXGWTR4GPGDASZTIVUXJ7ZAIHY_GEXDA
+RESULT title=得力 A5 笔记本 简约 matched=none variant= A=none B=none soldA=False soldB=False

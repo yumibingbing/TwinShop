@@ -1,0 +1,5 @@
+04:00:22 A 候选详情待核规格或价格 https://mobile.yangkeduo.com/goods.html?goods_id=1031409158059 — | B 等待页面加载 mobile.yangkeduo.com/psnl_verification.html — | 淘宝A 已选商品 · 详情规格待核
+04:00:25 A 等待页面加载 mobile.yangkeduo.com/search_result.html — | B 需平台验证 mobile.yangkeduo.com/psnl_verification.html — | 淘宝A 已选商品 · 详情规格待核
+04:00:28 A 尚无明确同款 mobile.yangkeduo.com/search_result.html — | B 需平台验证 mobile.yangkeduo.com/psnl_verification.html — | 淘宝A 已选商品 · 详情规格待核
+04:00:37 A 尚无可核实的同款 mobile.yangkeduo.com/search_result.html — | B 需平台验证 mobile.yangkeduo.com/psnl_verification.html — | 淘宝A 已选商品 · 详情规格待核
+matched=none

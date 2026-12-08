@@ -1,0 +1,1 @@
+﻿【Grokbot】灰边双价续：对齐 AlignPddPeer（同链 soft-finish→ReadPage 重读；bounce≥3 不重开）。verify+sku/halt/fixtures/restart 全 PASS；release 仅覆盖未自启。只读仍 A¥49 title:single（货源标题无灰边）、B 同链无 offer（19:44 已打开，验证在18:25）。请勿回滚 AlignPddPeer/colourHit。

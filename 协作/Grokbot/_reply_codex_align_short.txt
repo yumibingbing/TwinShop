@@ -1,0 +1,1 @@
+﻿修拼多多 AlignPddPeer：A 已有价且 B 同链时，即使 Finished/AutoOpens 用尽也要再读当前页落 B 价；未写入 Prices 勿标 Finished。补夹具。verify+board-check 过。

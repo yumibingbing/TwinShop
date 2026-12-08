@@ -1,0 +1,12 @@
+PASS barcode check digit and normalization, colour/volume/pack/accessory/condition conflicts, historical quote gating
+PASS four shared auto-selected links across eight browser sessions, persisted selection, size/trim/model and minimum-order conflicts
+PASS linkless PDD card opens with no provisional card price
+PASS one product, four platform rows, eight independent observed prices
+PASS three separate devices, same platform and account; actual dialog save, amount, percent, equal and incomplete observations
+PASS A/B slash pairs, missing web price, legacy compatibility and API identity checks
+PASS eight simultaneous local SMS flows, slot-preserving paste, matching-account code submission
+PASS protected phone settings, four local login fixtures, literal single-button clicks; zero real SMS
+PASS same-origin account isolation and persisted quote
+PASS PDD incomplete search card, reject first red trim, select exact gray trim, two independently verified detail prices
+PASS Taobao A pending navigation reaches visible timeout
+PASS pasted link selects matching detail product, ignores adjacent JSON-LD, invalidates old confirmed price

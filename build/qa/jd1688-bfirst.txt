@@ -1,0 +1,45 @@
+KEEP PDD+TB; retry JD+1688
+==== RETRY 京东 B-first ====
+B HARVEST {"chars":23,"head":"验证一下，购物无忧 快速验证 遇到问题点我反馈","hrefCount":0,"links":[],"title":"京东验证","url":"https://cfe.m.jd.com/privatedomain/risk_handler/03101900/?evApi=color-mesh_A_SC_pc_search_java_Search&evExt=&evtype=2&lgid=&returnurl=https%3A%2F%2Fsearch.jd.com%2FSearch%3Fkeyword%3D%25E5%25BE%2597%25E5%258A%259B%2520%25E8%25AE%25A2%25E4%25B9%25A6%25E6%259C%25BA%2520TA304&rpid=rp-190151150-10397-1796743956844"}
+B HARVEST2 {"chars":23,"head":"验证一下，购物无忧 快速验证 遇到问题点我反馈","hrefCount":0,"links":[],"title":"京东验证","url":"https://cfe.m.jd.com/privatedomain/risk_handler/03101900/?evApi=color-mesh_A_SC_pc_search_java_Search&evExt=&evtype=2&lgid=&returnurl=https%3A%2F%2Fsearch.jd.com%2FSearch%3Fkeyword%3D%25E5%25BE%2597%25E5%258A%259B%2520%25E8%25AE%25A2%25E4%25B9%25A6%25E6%259C%25BA%2520TA304&rpid=rp-190151150-10397-1796743956844"}
+B candidate links=0
+23:32:58 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:00 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:03 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:05 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:08 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:10 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:13 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:15 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:18 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:20 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:23 京东 A 尚无明确同款 — | B 待选择同款 —
+23:33:25 京东 A 尚无明确同款 — | B 待选择同款 —
+RESULT store=0 京东 matched= A=none B=none blockA= blockB= stA=尚无明确同款 stB=待选择同款 urlB=https://cfe.m.jd.com/privatedomain/risk_handler/03101900/?evApi=color-mesh_A_SC_pc_search_java_Search&evExt=&evtype=2&lgid=&returnurl=https%3A%2F%2Fsearch.jd.com%2FSearch%3Fkeyword%3D%25E5%25BE%2597%25E5%258A%259B%2520%25E8%25AE%25A2%25E4%25B9%25A6%25E6%259C%25BA%2520%25E7%259C%2581%25E5%258A%259B%25E5%259E%258B%25201%25E4%25BB%25B6&rpid=rp-190157023-10510-1796743973724
+==== RETRY 1688 B-first ====
+B HARVEST {"chars":97,"head":"亲，请拖动下方滑块完成验证 通过验证以确保正常访问  请按住滑块，拖动到最右边 点我反馈 > © 1999-2026 Alibaba.com. All rights reserved.","hrefCount":2,"links":["https://www.alibaba.com/","https://s.1688.com//selloffer/offer_search.htm/_____tmd_____/page/feedback?rand=S3WxGHAgAt756EpznwfNzJq2AFA2qBNla3j6EINUS8We9dazM_iKElp8DwVSHZUevpC41Bx7RzivXIj9RnZgdg&x5secdata=xg7782de33014c9935ja5e9643961a4d7ac2a70a73f23f4e12721796744007a-717315356a-770062697abaac3an2223465061254a33bd1c43624019c8acb3e0712679ca65b47__bx__s.1688.com%3A443%2Fselloffer%2Foffer_search.htm&type=1&language=cn&ncI...
+B HARVEST2 {"chars":97,"head":"亲，请拖动下方滑块完成验证 通过验证以确保正常访问  请按住滑块，拖动到最右边 点我反馈 > © 1999-2026 Alibaba.com. All rights reserved.","hrefCount":2,"links":["https://www.alibaba.com/","https://s.1688.com//selloffer/offer_search.htm/_____tmd_____/page/feedback?rand=S3WxGHAgAt756EpznwfNzJq2AFA2qBNla3j6EINUS8We9dazM_iKElp8DwVSHZUevpC41Bx7RzivXIj9RnZgdg&x5secdata=xg7782de33014c9935ja5e9643961a4d7ac2a70a73f23f4e12721796744007a-717315356a-770062697abaac3an2223465061254a33bd1c43624019c8acb3e0712679ca65b47__bx__s.1688.com%3A443%2Fselloffer%2Foffer_search.htm&type=1&language=cn&ncI...
+B HARVEST_ALT {"chars":97,"head":"亲，请拖动下方滑块完成验证 通过验证以确保正常访问  请按住滑块，拖动到最右边 点我反馈 > © 1999-2026 Alibaba.com. All rights reserved.","hrefCount":2,"links":["https://www.alibaba.com/","https://s.1688.com//selloffer/offer_search.htm/_____tmd_____/page/feedback?rand=S3WxGHAgAt756EpznwfNzJq2AFA2qBNla3j6EINUS8We9dazM_iKElp8DwVSHZUevpC41Bx7RzivXIj9RnZgdg&x5secdata=xg9c837d087390f61ajad70e144df260bb4bf5405162ee3159201796744025a-717315356a-770062697abaac3an2223465061254a33b1e2448b09b87fcdfeae75cdc7089b041__bx__s.1688.com%3A443%2Fselloffer%2Foffer_search.htm&type=1&language=cn&ncI...
+B candidate links=0
+23:33:59 1688 A 正在查询 — | B 正在查询 —
+23:34:01 1688 A 正在查询 — | B 正在查询 —
+23:34:04 1688 A 正在查询 — | B 正在查询 —
+23:34:07 1688 A 正在查询 — | B 正在查询 —
+23:34:09 1688 A 正在查询 — | B 正在查询 —
+23:34:12 1688 A 正在查询 — | B 正在查询 —
+23:34:14 1688 A 正在查询 — | B 正在查询 —
+23:34:17 1688 A 正在查询 — | B 正在查询 —
+23:34:19 1688 A 正在查询 — | B 正在查询 —
+23:34:22 1688 A 正在查询 — | B 正在查询 —
+23:34:24 1688 A 正在查询 — | B 正在查询 —
+23:34:27 1688 A 正在查询 — | B 正在查询 —
+RESULT store=3 1688 matched= A=none B=none blockA= blockB= stA=正在查询 stB=正在查询 urlB=https://s.1688.com//selloffer/offer_search.htm/_____tmd_____/punish?x5secdata=xf0AAUgvgPVN64BZ_4mKgaG1kLLJSNN2rQhVUdq93aK2zxJhFhaIqkKI1ai0HviC8s41BIB8vKqytDkM_ieBih3Mle7sPS1ftbKBwoRwmTcZd9XffOmLUVTpb-xePMqGC8y0TIYnrY8HohzZ7DHUbuMz2P1e8V-VjCvnw5jP1u3MXSk5MvVYOi-TtDb3jy0Bn-q9495hvAd2x26yAT95e99t489dWmoHsxFEk7wsJdRvk3Z4XqpH_zFTttJGcBVAPcTUH0jSBTXTcI_Shv8UQLEbzb1qpIZ_cL1uzpxn15L2sC6SatF6oc4Y4LDqi--Anx-DQi6CL7u1myZGrZ3qvlaIC5yy1Ix-fdNu2EMDuH_eDqwRqrI7l1rbP_onH94Hy-3KYW7e6w3a2BR0WXwIQzzcGk2I0_mmFAISPudays9PHP8ZS99Hbatow6G5aJIL8y5wIF5rFro0yc7i2E6_Y810a6mIcURXFu-omeA84XUAIBaXFD0DgEKYGq64fC-QuUy9CdlbUSqH6LoYxved7TwaS07Yzycy1exmZh-T8vOtBWcH7NalyNF_wfjlEXZdk64jmZawzzCFzn0Vqm3adIQb9q2FSgoNY8ihzhbd38OuN7CNYX3A98cbXyg9ltsxVtoA_abw8SvDVo-FhOKML9KWvu1XvTuLIFjedUXVchffbu4aH-Tq2uI3-c_69Mr5ZRQL5hLMB6LcYHGzrccj4DIJKur7wFLYp5eGsKK1sSjaqeX7l1X1r0bPsuoybC-1IcIWWZJwx1hy0cuU_2gx3SwrR_sZIH2AT15Z7U81F7Z1By1E7G8E8tEyJWo1tOhnTkLen72QG7XwfI0SvPTYWUnvQug8LiGEfOngZuXF5-wm4Qx-XJyKhZ2FWKgQdSX9Lq34Y0mWc-n5VSE11XbZeiC9rOTInJDfMs3aqPztP-yBM__bx__s.1688.com%2fselloffer%2foffer_search.htm&x5step=1
+==== FINAL ====
+offer 0,0 —
+offer 0,1 —
+offer 1,0 5.9 详情参考 2026-12-08 23:28:54
+offer 1,1 5.9 详情参考 2026-12-08 23:28:54
+offer 2,0 12.31 详情单价（配色待核） 2026-12-08 23:23:40
+offer 2,1 12.31 详情单价（配色待核） 2026-12-08 23:23:40
+offer 3,0 —
+offer 3,1 —

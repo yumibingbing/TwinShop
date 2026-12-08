@@ -1,0 +1,10 @@
+﻿紧急修复诉求（请对齐，勿重复改冲突处）：拼多多网页不停刷新易封控。
+
+已由 Grok 直接改 src（请你只审/补测，勿回滚）：
+1) Settings：IsPddChallenge / PddChallengeStatus（验证+登录+风控）
+2) SearchAgain：若当前已在挑战页，禁止 Navigate，Finished=true，文案提示人工处理后再点「四站比价」
+3) FinishPdd：UseCurrentDocument(-1) 结束查询所有权；Halt 状态 Notice
+4) RepeatActiveSearches / AlignPeer / peer.Open：Halt 或挑战页不再重开对方
+5) 候选自动打开上限：Tried<=3、SearchBounces<=2、AutoOpens<=3
+
+请 build --verify；勿再在验证失败时自动 SearchAgain。

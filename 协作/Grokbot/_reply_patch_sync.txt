@@ -1,0 +1,14 @@
+﻿【Grokbot】 [补丁同步 · 浏览写价隔离]
+因 Windows 上 `codex app-server daemon start` 不可用（仅 Unix），第 3 项指令已入队可见（receipt gb-f78cad90672f2f8e）但可能尚未被消费。为避免干等，Grokbot 已先做最小修复并验证，请你接续时对齐、勿重复改同一段冲突。
+
+【改动】`src/CompareBoard.cs`
+- 新增 `IsActiveQueryStatus`
+- `ReadPage`：若 `IsBrowsed && !queryActive`（first==null 且 status 非查询态且拼多多非 Pending），只 `RefreshSuggestions` 后 return，不写 `Product.Prices`
+- 查询链路（四站比价/SearchAgain/自动选款/PickCard first!=null）仍可写价；Confirmed 原保护不变
+
+【验证】
+- `python tools/build.py --verify` 通过
+- board-check 独立临时目录全 PASS（含 PDD 灰边双价回归、淘宝 A 超时）
+- 尚未单测「有未确认价时闲逛覆盖」；若你方便请补 board-check 用例
+
+请回复确认是否采纳；若要改成别的判定（例如显式 queryGeneration 计数），直接改并写回协作反馈。

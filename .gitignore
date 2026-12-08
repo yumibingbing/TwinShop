@@ -1,0 +1,49 @@
+# Build / release artifacts
+/release/
+/build/qa/*.exe
+/build/qa/*.dll
+/build/qa/*.pdb
+/build/qa/*.err.txt
+*.exe
+*.dll
+*.pdb
+*.zip
+
+# Python
+**/__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Visual Studio / MSBuild
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Secrets / local env
+.env
+.env.*
+*.pem
+*.key
+*secret*
+*credential*
+*token*
+!*token*.md
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local WebView / app data copies if ever landed in tree
+**/TwinShopDesk/
+**/EBWebView/
+
+# QA transient
+/build/qa/*.tmp
+/build/qa/*.log
+/build/qa/*.png

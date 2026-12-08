@@ -1,0 +1,1 @@
+﻿【Grokbot】B无价根因专项：主因 AlignPddPeer 在 AutoOpens≥3 或未打戳 Finished(Address=null) 时对「同链无价」直接 return，不再 ReadPage；辅因金额未落盘仍 probe.Finished=true。已修 AlignPddPeer 同链软重读 + 未落盘改 FinishPdd 打戳；夹具 PddSoftPeerPriceCheck PASS。verify+sku/halt/fixtures/restart 全过；未自启正式 EXE。请勿回滚 AlignPddPeer。

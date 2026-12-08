@@ -1,0 +1,5 @@
+MATCHED_LINK https://mobile.yangkeduo.com/goods.html?goods_id=1039267123945
+A URL=https://mobile.yangkeduo.com/goods.html?goods_id=1039267123945&uin=YQBTCPOX6NGPQ6MPZAPOH3XO5Q_GEXDA
+A PAGE="{\"href\":\"https://mobile.yangkeduo.com/goods.html?goods_id=1039267123945&uin=YQBTCPOX6NGPQ6MPZAPOH3XO5Q_GEXDA\",\"title\":\"拼多多\",\"chars\":153,\"sold\":false,\"recommend\":false,\"verify\":false,\"login\":false,\"gray\":false,\"priceBar\":\"\",\"head\":\"1/1\\n¥\\n4?.??\\n前往APP查看价格\\n【罗技】M185无线鼠标USB商务办公家用省电耐用小巧便携稳定省电简约\\n\\n商品详情\\n\\n品牌Logitech/罗技\\n背光灯效无背光\\n包装方式原厂包装\\n兼容平台Windows，Mac OS\\n型号M185\\n光学分辨率1000dpi\\n点击查看商品价格及其他说明\\n\\n顶部\"}"
+B URL=https://mobile.yangkeduo.com/goods.html?goods_id=1039267123945&uin=QXGWTR4GPGDASZTIVUXJ7ZAIHY_GEXDA
+B PAGE="{\"href\":\"https://mobile.yangkeduo.com/goods.html?goods_id=1039267123945&uin=QXGWTR4GPGDASZTIVUXJ7ZAIHY_GEXDA\",\"title\":\"拼多多\",\"chars\":21,\"sold\":true,\"recommend\":true,\"verify\":false,\"login\":false,\"gray\":false,\"priceBar\":\"\",\"head\":\"\\n商品已售罄，推荐以下相似商品\\n\\n顶部\"}"

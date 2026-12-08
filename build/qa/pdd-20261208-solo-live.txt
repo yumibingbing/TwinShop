@@ -1,0 +1,3 @@
+18:28:20 A  正在查询 | B  正在查询 | A pending q=-1  tried=0 | B pending q=-1  tried=0
+18:29:58 A  查询未完成，可重新比价 | B  查询未完成，可重新比价 | A pending q=-1  tried=0 | B pending q=-1  tried=0
+matched=none | — / —

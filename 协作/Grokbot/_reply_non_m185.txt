@@ -1,0 +1,1 @@
+﻿【Grokbot】换非M185核验：库存几乎只有M185有PDD价且B无价；夹具用「得力订书机」复现同 soft-finish，AlignPddPeer 修复后 A/B 均可采价（与M185形并列PASS）。结论：通用对齐路径问题，非M185个例。verify+全board-check PASS；未自启正式EXE。
