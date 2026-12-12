@@ -48,8 +48,14 @@ namespace TwinShop
             "https://login.1688.com/member/signin.htm"}[Index]; } }
         internal bool IsSearch(Uri page){
             return page.Scheme=="https" && page.IsDefaultPort && For(page)==this &&
-                (page.IdnHost=="search.jd.com"||page.IdnHost=="s.taobao.com"||page.IdnHost=="s.1688.com"||
+                (page.IdnHost=="search.jd.com"||page.IdnHost=="s.taobao.com"||page.IdnHost=="s.1688.com"||IsImageResults(page)||
                 (Index==2&&page.AbsolutePath=="/search_result.html"));
+        }
+        internal static bool IsImageResults(Uri page){
+            return page!=null&&page.IsAbsoluteUri&&page.Scheme=="https"&&page.IsDefaultPort&&page.UserInfo==""&&
+                ((page.IdnHost=="s.1688.com"&&page.AbsolutePath=="/youyuan/index.htm")||
+                 (page.IdnHost=="air.1688.com"&&page.AbsolutePath.TrimEnd('/')=="/kapp/1688-search/pc-image-search"))&&
+                Regex.IsMatch(page.Query,@"[?&]imageId=[^&]+",RegexOptions.IgnoreCase);
         }
         internal static bool IsPddVerification(string url){
             Uri u;
@@ -75,6 +81,13 @@ namespace TwinShop
         internal static string PddChallengeStatus(string url){
             if(IsPddLogin(url))return "待登录";
             return "需平台验证";
+        }
+        internal string SellerPageGate(Uri u){
+            if(u.IdnHost=="pass.1688.com"||IsPddVerification(u.AbsoluteUri)||IsPddRisk(u.AbsoluteUri)||
+                Regex.IsMatch(u.AbsolutePath,@"/(?:punish|risk_handler|_____tmd_____|captcha|verification)(?:[/._-]|$)",RegexOptions.IgnoreCase))return SellerLookup.Blocked;
+            if(Regex.IsMatch(u.IdnHost,@"^(?:login|passport|plogin)\.",RegexOptions.IgnoreCase)||
+                Regex.IsMatch(u.AbsolutePath,@"/(?:login|signin)(?:[/._-]|$)",RegexOptions.IgnoreCase))return SellerLookup.Login;
+            return null;
         }
 
         internal static bool IsProduct(Uri u)

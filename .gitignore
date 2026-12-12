@@ -1,16 +1,15 @@
 # Build / release artifacts
 /release/
-/build/qa/*.exe
-/build/qa/*.dll
-/build/qa/*.pdb
-/build/qa/*.err.txt
+/build/
+*.bak
+*.bak-*
+*.orig
 *.exe
 *.dll
 *.pdb
 *.zip
 
 # Python
-**/__pycache__/
 **/__pycache__/
 *.py[cod]
 *$py.class
@@ -43,7 +42,13 @@ Desktop.ini
 **/TwinShopDesk/
 **/EBWebView/
 
-# QA transient
-/build/qa/*.tmp
-/build/qa/*.log
-/build/qa/*.png
+# Local collaboration and review records
+/协作/
+/Claude评审说明.md
+/tools/grok_chat.py
+/tools/export_grok_chat.py
+**/profiles/
+**/products/
+*.log
+*.bin
+last-product.xml

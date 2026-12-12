@@ -78,7 +78,6 @@ namespace TwinShop
             pane.ShareAddress+=p=>owner.Confirm(p.Market.Index,p.Account=="A"?0:1);
             pane.PhoneAction+=owner.PhoneAction;
             pane.PageChanged+=owner.Changed;
-            var hwnd=pane.Browser.Handle;
             pane.Open(initial??owner.AddressFor(i,j),queryVersion);
             ready[i,j]=pane.Initialize();return ready[i,j];
         }
@@ -103,10 +102,18 @@ namespace TwinShop
             var p=docked;docked=null;
             slots[p.Market.Index].Controls.Add(p);p.Visible=p.Account==(account.SelectedIndex==0?"A":"B");
         }
-        internal async Task DockFor(Panel host,int i,int j)
+        internal async Task DockFor(Panel host,int i,int j,string target=null)
         {
             int request=++dockVersion;
-            await Prepare(i,j);
+            // A direct search must not first navigate the home page, or race
+            // another selection that completed while the WebView initialized.
+            var current=Panes[i,j];
+            if(docked==null||docked!=current){
+                ReleaseDocked();owner.PreparingBrowser(i,j);
+            }
+            bool openDetail=target!=null&&current!=null&&current.DocumentReady&&current.NavigationFailure==null&&
+                current.CurrentAddress==target&&Store.IsProduct(new Uri(target));
+            if(target==null||openDetail)await Prepare(i,j);else await Navigate(i,j,target);
             if(IsDisposed || host.IsDisposed || Visible || request!=dockVersion)return;
             var p=Panes[i,j];
             if(docked!=p){ReleaseDocked();host.Controls.Add(p);docked=p;}

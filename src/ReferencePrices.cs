@@ -23,14 +23,14 @@ namespace TwinShop
         internal const string Trial="速 API（免 Key 测试）", Catalog="淘客易", History="Open Prices";
         internal readonly string Token=(Environment.GetEnvironmentVariable("TWINSHOP_TKY_TOKEN")??"").Trim();
         internal string TaoProvider {get{return Token==""?Trial:Catalog;}}
-        private static readonly HttpClient Client=new HttpClient(new HttpClientHandler{
+        private static readonly Lazy<HttpClient> Client=new Lazy<HttpClient>(()=>new HttpClient(new HttpClientHandler{
             UseCookies=false,AllowAutoRedirect=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate,
             SslProtocols=System.Security.Authentication.SslProtocols.Tls12
-        }){Timeout=TimeSpan.FromSeconds(16),MaxResponseContentBufferSize=512*1024};
+        }){Timeout=TimeSpan.FromSeconds(16),MaxResponseContentBufferSize=512*1024});
         private readonly Dictionary<string,ReferencePrice> cache=new Dictionary<string,ReferencePrice>();
         private readonly Dictionary<string,Task<ReferencePrice>> pending=new Dictionary<string,Task<ReferencePrice>>();
         private readonly HttpClient http;
-        internal ReferencePrices(HttpClient client=null){http=client??Client;}
+        internal ReferencePrices(HttpClient client=null){http=client;}
 
         internal static string TaoLink(Comparison product)
         {
@@ -83,7 +83,7 @@ namespace TwinShop
                 using(var request=new HttpRequestMessage(HttpMethod.Get,url)){
                     request.Headers.UserAgent.ParseAdd("TwinShopDesk/1.0");
                     if(provider==Catalog)request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",Token);
-                    using(var response=await http.SendAsync(request)){
+                    using(var response=await (http??Client.Value).SendAsync(request)){
                         if(!response.IsSuccessStatusCode){
                             int code=(int)response.StatusCode;
                             return Message(code==401||code==403?"授权未通过":code==404?"未收录此商品":code==429?"已达限额，稍后重试":"服务暂不可用（HTTP "+code+"）");
@@ -168,10 +168,12 @@ namespace TwinShop
                 lines.Add((entry[0]==ReferencePrices.History?"条码历史价":"淘宝接口参考")+" · "+entry[0]+"   "+(loading?"查询中…":result==null?"待查询":result.Text));
                 if(result!=null)details.Add(result.Evidence);
             }
-            referenceText.Text=lines.Count==0?"接口参考价需淘宝商品链接或有效商品条码":String.Join("\n",lines);
+            referenceText.Text=String.Join("\n",lines);
             referenceButton.Enabled=lines.Count>0&&!busy;
-            tips.SetToolTip(referenceText,details.Count>0?String.Join("\n",details):referenceText.Text);
-            tips.SetToolTip(referenceButton,"按公开商品编号或条码查询。淘宝免 Key 服务仅供测试。");
+            SetTip(referenceText,details.Count>0?String.Join("\n",details):referenceText.Text);
+            string hint=lines.Count==0?"需淘宝商品链接或有效商品条码":"按公开商品编号或条码查询。淘宝免 Key 服务仅供测试。";
+            referenceButton.AccessibleDescription=hint;SetTip(referenceButton,hint);
+            FitCard();
         }
         internal async Task FetchReferences(){
             string tao,code;ReferenceInputs(out tao,out code);var jobs=new List<Task>();

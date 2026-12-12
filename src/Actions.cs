@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 
@@ -22,11 +23,12 @@ namespace TwinShop
                 return r.ReadToEnd();
         }
         private static readonly string Sms=Script("sms.js"), Quote=Script("quote.js"), CardsScript=Script("cards.js");
-        internal async Task<Observation[]> Cards(bool automatic=false)
+        internal async Task<Observation[]> Cards(bool automatic=false,bool onlyOffers=false)
         {
             Uri page;
             if(!Uri.TryCreate(CurrentAddress,UriKind.Absolute,out page)||Store.For(page)!=Market||page.Scheme!="https")return new Observation[0];
-            var cards=Json.Deserialize<Observation[]>(await Browser.CoreWebView2.ExecuteScriptAsync(CardsScript+"()"))??new Observation[0];
+            string script=onlyOffers?CardsScript+"(null,true)":CardsScript+"()";
+            var cards=Json.Deserialize<Observation[]>(await Browser.CoreWebView2.ExecuteScriptAsync(script))??new Observation[0];
             return cards.Where(c=>(Market.AllowsPhoto(c.image)||(automatic&&Market.Index==2&&Market.IsSearch(page)))&&!String.IsNullOrWhiteSpace(c.title)).ToArray();
         }
         private Uri openingCardFrom;
@@ -189,7 +191,19 @@ namespace TwinShop
             }
             return "none";
         }
-        internal sealed class Observation { public string status {get;set;} public string amount {get;set;} public int minimum {get;set;} public string title {get;set;} public string variant {get;set;} public string skuProof {get;set;} public string url {get;set;} public string image {get;set;} public Identity identity {get;set;} public Observation[] candidates {get;set;} public string cardSummary {get;set;} }
+        internal sealed class PriceHint {
+            public string low {get;set;}
+            public string high {get;set;}
+            public string kind {get;set;}
+            public string minimum {get;set;}
+        }
+        internal sealed class Observation { public PriceHint hint {get;set;} public string status {get;set;} public string amount {get;set;} public int minimum {get;set;} public string title {get;set;} public string variant {get;set;} public string skuProof {get;set;} public string url {get;set;} public string image {get;set;} public Identity identity {get;set;} public SellerDetails seller {get;set;} public Observation[] candidates {get;set;} public string cardSummary {get;set;} public string pageType {get;set;} public string excerpt {get;set;} internal string navigationUrl; }
+        internal async Task<Observation> ReadSeller(string page,ulong document){
+            if(IsDisposed||stopped||environment==null||Browser.CoreWebView2==null||!DocumentReady||DocumentId!=document||CurrentAddress!=page)return null;
+            var job=Browser.CoreWebView2.ExecuteScriptAsync("window.__twinShopManualInput ? null : "+Quote+"("+Json.Serialize(new{store=Market.Index,sellerOnly=true})+")");
+            if(await Task.WhenAny(job,Task.Delay(1500))!=job||!DocumentReady||DocumentId!=document||CurrentAddress!=page)return null;
+            return Json.Deserialize<Observation>(await job);
+        }
         internal static string CardKey(Observation c,string link){return String.IsNullOrEmpty(link)?((c.title??"")+"\n"+(c.image??"")):link;}
         internal async Task<Observation> Observe(string terms,Identity reference=null,string spec="",string selectedLink=null,HashSet<string> excluded=null,HashSet<string> tried=null,bool queryRead=false)
         {
@@ -197,14 +211,16 @@ namespace TwinShop
             Uri u;
             if(core==null || stopped || !Uri.TryCreate(core.Source,UriKind.Absolute,out u)) return new Observation{status="等待网页"};
             if(Store.For(u)!=Market) return new Observation{status=Market.Index==3&&u.IdnHost=="login.taobao.com"?"待登录":"请检查平台网页"};
+            if(NavigationFailure=="HTTP 403"||NavigationFailure=="HTTP 429")return new Observation{status="需平台验证"};
             int count=Identity.OrderCount(spec);
+            var color=Market.Index==2?Identity.WantedColour(reference,terms,spec):"";
             string js=Quote+"("+Json.Serialize(new{store=Market.Index,terms=terms,spec=spec,quantity=count,detail=Store.IsProduct(u),
-                probeSku=Market.Index==2&&tried!=null&&(tried.Count>0||selectedLink!=null),color=Identity.WantedColour(reference,terms,spec)})+")";
+                probeSku=Market.Index==2&&tried!=null&&(tried.Count>0||selectedLink!=null),color=color})+")";
             if(queryRead)js="window.__twinShopManualInput ? ({status:'浏览中'}) : "+js;
             var seen=Json.Deserialize<Observation>(await core.ExecuteScriptAsync(js)) ?? new Observation{status="等待网页"};
             string variant=seen.variant;
             if(Market.Index==2&&!String.IsNullOrEmpty(variant))
-                variant=Identity.PddEdgeEvidence(variant,Identity.WantedColour(reference,terms,spec));
+                variant=Identity.PddEdgeEvidence(variant,color);
             if(!String.IsNullOrEmpty(terms)&&!String.IsNullOrEmpty(variant)&&!Identity.VariantAgrees(reference,terms,spec,variant)){
                 seen.amount=null;seen.status="已选商品 · 详情规格不符";
             }
@@ -230,6 +246,9 @@ namespace TwinShop
                 .OrderByDescending(x=>x.score).ThenByDescending(x=>x.link!=null)
                 .ThenByDescending(x=>!String.IsNullOrEmpty(x.card.amount)).FirstOrDefault();
             if(best==null)return new Observation{status="尚无明确同款",cardSummary=summary};
+            Uri navigation;
+            if(Market.Index==2&&best.link!=null&&Store.TryLink(best.card.url,out navigation)&&Store.For(navigation)==Market)
+                best.card.navigationUrl=navigation.AbsoluteUri;
             best.card.url=best.link;
             best.card.cardSummary=summary;
             best.card.status=Market.Index==2?"待核候选":"搜索参考";

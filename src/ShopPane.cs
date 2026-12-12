@@ -24,16 +24,19 @@ namespace TwinShop
         private string target;
         private Uri requestedAddress;
         private int requestedQuery=-1;
+        internal bool HasInlineGate {get;private set;}
         private readonly HashSet<string> supersededAddresses=new HashSet<string>(StringComparer.Ordinal);
         private bool navigationReady;
         internal int QueryVersion { get; private set; }
         private int navigationCommand;
         internal bool HasQuery(int version){return QueryVersion==version||requestedQuery==version;}
         internal void UseCurrentDocument(int version){QueryVersion=version;}
+        internal void MarkInlineGate(){HasInlineGate=true;}
         private ulong activeNavigation;
         internal bool DocumentReady {get;private set;}
         internal string NavigationFailure {get;private set;}
         internal ulong DocumentId {get{return activeNavigation;}}
+        internal bool AwaitingNavigation {get{return requestedAddress!=null;}}
         private static readonly Dictionary<string,Task<CoreWebView2Environment>> environments=
             new Dictionary<string,Task<CoreWebView2Environment>>(StringComparer.OrdinalIgnoreCase);
         private bool stopped;
@@ -47,30 +50,33 @@ namespace TwinShop
             route = proxy;
             Dock = DockStyle.Fill; Margin = Padding.Empty; BackColor = Color.White;
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4,
-                Margin = Padding.Empty, Padding = new Padding(1), BackColor = Ui.Border };
+                Margin = Padding.Empty, Padding = new Padding(1), BackColor = BoardStyle.Line };
+            grid.SuspendLayout();
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             foreach (int h in new[]{46,30}) grid.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
             grid.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute,27));
             Controls.Add(grid);
 
-            var bar = Ui.Row(); bar.BackColor = Color.White; bar.Padding = new Padding(10,6,4,6);
-            Ui.Flex(bar); Ui.Fixed(bar,58); Ui.Fixed(bar,58); Ui.Fixed(bar,58); Ui.Fixed(bar,104);
-            var name = Ui.Label((market==null?"账号 ":market.Name+" · ")+account, account == "A" ? Ui.Teal : Color.FromArgb(55,75,135));
-            name.Font = new Font(Ui.Body.FontFamily,11,FontStyle.Bold);
-            back = Ui.Button("后退",53,delegate { if (Browser.CoreWebView2 != null && Browser.CanGoBack) {navigationCommand++;CancelQuery();Browser.GoBack();} });
-            reload = Ui.Button("刷新",53,delegate { if (Browser.CoreWebView2 != null) {navigationCommand++;CancelQuery();Browser.Reload();} });
-            share = Ui.Button(account == "A" ? "同步到右侧 →" : "← 同步到左侧",90,delegate { if (ShareAddress != null) ShareAddress(this); });
-            if(market!=null) share.Text="核对报价";
-            expand = Ui.Button("展开",53,delegate { if (ToggleFocus != null) ToggleFocus(this); });
+            var bar = BoardStyle.Row(); bar.BackColor = Color.White; bar.Padding = new Padding(10,6,9,6);
+            bar.SuspendLayout();
+            Ui.Flex(bar); Ui.Fixed(bar,56); Ui.Fixed(bar,56); Ui.Fixed(bar,56); Ui.Fixed(bar,market==null?100:81);
+            var name = BoardStyle.Label((market==null?"账号 ":market.Name+" · ")+account, account == "A" ? BoardStyle.Green : BoardStyle.Blue,BoardStyle.Heavy);
+            back = BoardStyle.Button("后退",50,delegate { if (Browser.CoreWebView2 != null && Browser.CanGoBack) {navigationCommand++;CancelQuery();Browser.GoBack();} });
+            reload = BoardStyle.Button("刷新",50,delegate { if (Browser.CoreWebView2 != null) {navigationCommand++;CancelQuery();Browser.Reload();} });
+            share = BoardStyle.Button(account == "A" ? "同步到右侧 →" : "← 同步到左侧",100,delegate { if (ShareAddress != null) ShareAddress(this); });
+            if(market!=null){share.Text="核对报价";share.Width=81;}
+            share.BackColor=BoardStyle.Mint;share.ForeColor=BoardStyle.Green;share.Font=BoardStyle.Bold;
+            expand = BoardStyle.Button("展开",50,delegate { if (ToggleFocus != null) ToggleFocus(this); });
             bar.Controls.Add(name,0,0); bar.Controls.Add(expand,1,0); bar.Controls.Add(back,2,0); bar.Controls.Add(reload,3,0); bar.Controls.Add(share,4,0);
-            grid.Controls.Add(bar,0,0);
-            address = Ui.Label("正在初始化浏览器", Ui.Muted); address.BackColor = Ui.Canvas; address.Padding = new Padding(10,0,0,0);
+            bar.ResumeLayout(false);grid.Controls.Add(bar,0,0);
+            address = BoardStyle.Label("正在初始化浏览器", BoardStyle.Sub,Ui.Body); address.BackColor = BoardStyle.Paper; address.Padding = new Padding(10,0,0,0);
             grid.Controls.Add(address,0,1);
             Browser.DefaultBackgroundColor = Color.White; Browser.Dock = DockStyle.Fill; Browser.Margin = Padding.Empty;
             grid.Controls.Add(Browser,0,2);
             state = Ui.Label("", Ui.Muted); state.BackColor = Color.White; state.Padding = new Padding(10,0,0,0);
             var foot = Ui.Row(); foot.BackColor = Color.White; Ui.Flex(foot);
+            foot.SuspendLayout();
             int ipColumn=1;
             if(market!=null) {
                 foreach(string action in new[]{"登录","填号码","发验证码"}) {
@@ -84,7 +90,8 @@ namespace TwinShop
             var ip = new LinkLabel { Text = "检查出口 IP", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
                 LinkColor = Ui.Teal, Font = Ui.Body, LinkBehavior = LinkBehavior.HoverUnderline };
             ip.LinkClicked += delegate { InspectExit(); };
-            foot.Controls.Add(state,0,0); foot.Controls.Add(ip,ipColumn,0); grid.Controls.Add(foot,0,3);
+            foot.Controls.Add(state,0,0); foot.Controls.Add(ip,ipColumn,0);foot.ResumeLayout(false);
+            grid.Controls.Add(foot,0,3);grid.ResumeLayout(true);
             UpdateButtons(); Status("准备就绪");
         }
         private void UpdateButtons()
@@ -113,7 +120,11 @@ namespace TwinShop
             if(navigationReady&&requestedAddress!=null)supersededAddresses.Add(requestedAddress.AbsoluteUri);
             QueryVersion=-1;requestedQuery=queryVersion;requestedAddress=next;target=url;
             DocumentReady=false;NavigationFailure=null;
-            if (navigationReady) Browser.CoreWebView2.Navigate(url);
+            if (navigationReady){
+                var core=Browser.CoreWebView2;
+                if(queryVersion>=0&&String.Equals(core.Source,next.AbsoluteUri,StringComparison.Ordinal))core.Reload();
+                else core.Navigate(url);
+            }
         }
         internal void Expanded(bool value) { expand.Text = value ? "双窗" : "展开"; }
         internal static async Task<CoreWebView2Environment> CreateEnvironment(string profile,string route)
@@ -137,6 +148,7 @@ namespace TwinShop
         {
             environment=await CreateEnvironment(profile,route);
             if (IsDisposed) return;
+            if(!Browser.IsHandleCreated){var hwnd=Browser.Handle;}
             await Browser.EnsureCoreWebView2Async(environment);
             if (IsDisposed) return;
             var core = Browser.CoreWebView2;
@@ -154,7 +166,7 @@ namespace TwinShop
                     }else if(supersededAddresses.Remove(e.Uri))QueryVersion=-1;
                     else CancelQuery();
                 }
-                activeNavigation = e.NavigationId;DocumentReady=false;NavigationFailure=null; Status("正在打开网页…");
+                HasInlineGate=false;activeNavigation = e.NavigationId;DocumentReady=false;NavigationFailure=null; Status("正在打开网页…");
             };
             core.DOMContentLoaded+=delegate(object sender,CoreWebView2DOMContentLoadedEventArgs e){
                 if(e.NavigationId!=activeNavigation||stopped||DocumentReady)return;
@@ -175,12 +187,14 @@ namespace TwinShop
             string lastSource=core.Source;
             core.SourceChanged += delegate(object sender,CoreWebView2SourceChangedEventArgs e){
                 string previous=lastSource;lastSource=core.Source;
-                address.Text = core.Source; tips.SetToolTip(address,core.Source); UpdateButtons();
+                Uri shownAddress;
+                string item=Market==null?null:Store.DetailAddress(Market,core.Source);
+                address.Text = item??(Uri.TryCreate(core.Source,UriKind.Absolute,out shownAddress)&&shownAddress.Scheme==Uri.UriSchemeHttps?
+                    shownAddress.GetLeftPart(UriPartial.Path):core.Source);
+                tips.SetToolTip(address,core.Source); UpdateButtons();
                 if(Market!=null&&!e.IsNewDocument&&DocumentReady){
                     if(QueryVersion>=0&&SameCardSearch(core.Source))return;
-                    // The same PDD detail can acquire a session tag before its price renders.
-                    // Restart the read at this address; Observe still checks for user input.
-                    if(QueryVersion<0||Market.Index!=2||!Store.OnlyPddSessionTagChanged(previous,lastSource))CancelQuery();
+                    if(QueryVersion<0||Market.Index!=2||!Store.SameDetail(Market,previous,lastSource))CancelQuery();
                     if(PageChanged!=null)PageChanged(this);
                 }
             };
@@ -236,6 +250,20 @@ namespace TwinShop
         {
             if (!String.IsNullOrEmpty(e.Uri) && !Allow(e.Uri)) { e.Handled = true; Status("该链接需外部应用"); return; }
             Uri detail;
+            if(sender==Browser.CoreWebView2&&TakeImageDetail(e))return;
+            if(sender==Browser.CoreWebView2&&imageRequest!=null&&Market==Store.All[3]&&
+                Uri.TryCreate(e.Uri,UriKind.Absolute,out detail)&&Store.IsImageResults(detail)){
+                e.Handled=true;
+                var active=imageRequest;
+                string result=detail.AbsoluteUri;
+                BeginInvoke(new Action(delegate{
+                    if(!IsDisposed&&active==imageRequest&&active()&&imageDocument==DocumentId&&CurrentAddress==Market.Home&&!HasInlineGate){
+                        imageRequest=null;
+                        Open(result);
+                    }
+                }));
+                return;
+            }
             if (Uri.TryCreate(e.Uri,UriKind.Absolute,out detail) && Store.IsProduct(detail)) {
                 e.Handled = true; Open(detail.AbsoluteUri); return;
             }

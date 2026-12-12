@@ -11,7 +11,11 @@ using Microsoft.Web.WebView2.Core;
 
 namespace TwinShop
 {
-    internal static class BoardChecks
+    internal sealed partial class ShopPane {
+        internal Action<CoreWebView2> SourceInterceptor;
+        partial void ConfigureSourceCheck(CoreWebView2 core){if(SourceInterceptor!=null)SourceInterceptor(core);}
+    }
+    internal static partial class BoardChecks
     {
         private static int code=1;
         private static int jdDetailPrice;
@@ -25,24 +29,35 @@ namespace TwinShop
         {
             string mode=args[0],root=Path.GetFullPath(args[1]);Directory.CreateDirectory(root);
             Console.OutputEncoding=new UTF8Encoding(false);
+            if(mode=="factory-live"){
+                var live=new SellerLookup().SearchPublicCompany(args[2]).GetAwaiter().GetResult();
+                Console.WriteLine("PUBLIC "+live.Name+" | "+(live.Factory==null?live.SocialInsurance.Reason:
+                    live.Factory.EquityText+" | "+live.Factory.Status)+" | "+live.Source);
+                return live.Factory!=null&&live.Factory.Owners.Length>0?0:2;
+            }
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             // Closed loopback endpoint keeps all synthetic browser traffic off the internet.
             var routes=mode=="shots"?new Routes{A=Routes.Direct,B="http://127.0.0.1:15236"}:mode=="live"?new Routes():new Routes{A="http://127.0.0.1:1",B="http://127.0.0.1:1"};
             var references=mode=="shots"||mode=="live"?new ReferencePrices():new ReferencePrices(new HttpClient(new FixtureClient()));
-            using(var board=new CompareBoard(root,routes,references)){
+            var sellerFixtures=new CompanyFixtureClient();
+            var companies=mode=="shots"||mode=="live"?new SellerLookup():new SellerLookup(new HttpClient(sellerFixtures));
+            using(var board=new CompareBoard(root,routes,references,companies)){
                 board.StartPosition=FormStartPosition.Manual;board.Location=new Point(-8100,80);board.ShowInTaskbar=false;
                 board.Shown+=async delegate{
                     try {
                         if(mode=="shots")await ReviewShots.Run(board,root);
                         else if(mode=="live")await Live(board);
                         else if(mode=="restart")await Restart(board);
+                        else if(mode=="factory-check")await FactoryChecks(board,root,companies,sellerFixtures);
+                        else if(mode=="image-check")await ImageChecks(board,root);
+                        else if(mode=="sources-check")await SourceChecks(board,root,sellerFixtures);
                         else if(mode=="halt-check")await PddHaltChecks(board,root);
                         else if(mode=="sku-check"){
                             await board.ShowWorkspace(2,0);await board.Work.PrepareAccount(1);
                             for(int j=0;j<2;j++)Intercept(board.Work.Panes[2,j]);
                             await PddTitleChecks(board,root);
                         }
-                        else await Fixtures(board,root);
+                        else await Fixtures(board,root,companies,sellerFixtures);
                         code=0;
                     }catch(Exception ex){Console.WriteLine("FAIL "+ex);}
                     finally{board.Close();}
@@ -56,8 +71,169 @@ namespace TwinShop
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("{\"items\":[]}")});
             }
         }
+        private static readonly string[] Registered={"测试京东贸易有限公司","测试淘宝商贸有限公司","测试拼多多零售有限公司","测试供应有限公司"};
+        private sealed class CompanyFixtureClient : HttpMessageHandler{
+            internal int Searches,BlockedRequests,UnauthenticatedQualifications;
+            internal bool TestSources;
+            internal int RegistryBlockAfter=-1;
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken cancel){
+                var url=request.RequestUri;
+                string html="<main></main>";var code=HttpStatusCode.OK;
+                if(TestCompanySource(url,this,out html,out code)){
+                    return Task.FromResult(new HttpResponseMessage(code){Content=new StringContent(html,Encoding.UTF8,"text/html")});
+                }
+                html="<main></main>";code=HttpStatusCode.OK;
+                if(url.AbsolutePath=="/fixture-qualification"){
+                    UnauthenticatedQualifications++;code=HttpStatusCode.Unauthorized;
+                }else if(url.IdnHost=="www.bing.com"){
+                    Searches++;
+                    string query=Uri.UnescapeDataString(url.Query);
+                    int i=Array.FindIndex(Registered,n=>query.Contains("\""+n+"\""));
+                    if(query.Contains("\"测试拼多多店 B\""))i=4;
+                    if(query.Contains("\"测试加工店\""))i=5;
+                    if(query.Contains("\"测试需登录店\""))i=6;
+                    if(query.Contains("\"测试被拦店\""))i=7;
+                     if(i>=0)html=i==6?"<a href='https://www.qcc.com/firm/106.html'>企业档案</a>":"<a href='https://www.tianyancha.com/company/"+(i+100)+"'>企业档案</a>";
+                     if(i==3&&query.Contains(" site:gsxt.gov.cn"))html+="<a href='https://www.gsxt.gov.cn/company/103'>企业公示</a>";
+                 }else if(url.IdnHost=="www.gsxt.gov.cn"&&url.AbsolutePath=="/company/103"){
+                     html="<h1>企业信用信息公示</h1><p>企业名称："+Registered[3]+"</p><p>经营范围：文具制造</p>";
+                }else if(url.IdnHost=="www.qcc.com")html="<h1>请登录后查看</h1>";
+                else if(url.IdnHost=="www.tianyancha.com"){
+                    int i=Int32.Parse(url.Segments.Last())-100;
+                    if(i==7){BlockedRequests++;code=HttpStatusCode.Forbidden;}
+                    else{
+                        html="<h1>"+(i<4?Registered[i]:i==4?"测试店铺贸易有限公司":"测试加工有限公司")+"</h1>"+
+                            "<p>企业名称："+(i<4?Registered[i]:i==4?"测试店铺贸易有限公司":"测试加工有限公司")+"</p>"+
+                            (i==4?"<p>平台：拼多多</p><p>店铺名称：测试拼多多店 B</p>":i==5?"<p>平台：京东</p><p>店铺名称：测试加工店</p>":"")+
+                            "<p>登记状态：存续</p><p>经营范围："+(i==3||i==5?"文具制造；塑料零件加工":"日用品批发、零售")+"</p>"+
+                            "<table><tr><th>股东名称</th><th>持股比例</th></tr><tr><td>测试控股有限公司</td><td>100%</td></tr></table><p>对外投资企业：测试关联有限公司</p>"+
+                            "<script>不应读取</script><p hidden>股东名称：无关人员</p>";
+                    }
+                }
+                return Task.FromResult(new HttpResponseMessage(code){Content=new StringContent(html,Encoding.UTF8,"text/html")});
+            }
+        }
         private static async Task Until(Func<bool> check,int seconds,string why) {
             for(int i=0;i<seconds*5;i++){if(check())return;await Task.Delay(200);}throw new Exception(why);
+        }
+        private static async Task ImageChecks(CompareBoard board,string root){
+            // A drag must stop at the preview. It is not consent to transmit.
+            var drop=board.Controls.Find("DropPhoto",true).Single();
+            Check(drop.Visible&&drop.AllowDrop&&board.Work==null,"Missing local photo entry");
+            string jpg=Path.Combine(root,"preview-test.jpg");
+            using(var bmp=new Bitmap(120,95))bmp.Save(jpg,System.Drawing.Imaging.ImageFormat.Jpeg);
+            var data=new DataObject();data.SetData(DataFormats.FileDrop,new[]{jpg});
+            var args=new DragEventArgs(data,0,0,0,DragDropEffects.Copy,DragDropEffects.Copy);
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            bool inspected=false,ready=false;int ticks=0;
+            using(var timer=new Timer{Interval=120}){
+                timer.Tick+=delegate{
+                    var ui=Application.OpenForms.OfType<ImageSearchDialog>().FirstOrDefault();
+                    if(ui==null)return;
+                    var image=(PictureBox)ui.Controls.Find("PhotoPreview",true).Single();
+                    if(++ticks<22&&image.Image==null)return;
+                    ready=image.Image!=null&&image.Image.Width==120&&!ui.MainPhoto&&ui.Controls.Find("SubmitPhoto",true).Single().Enabled&&board.Work==null;
+                    timer.Stop();ui.Close();inspected=true;
+                };
+                timer.Start();typeof(Control).GetMethod("OnDragDrop",flags).Invoke(drop,new object[]{args});
+                await Until(()=>inspected,6,"Drag did not open a preview");
+            }
+            Check(ready&&board.Work==null&&board.Product==null&&drop.Visible,"Dropping or cancelling a photo changed the product or started a browser");
+            Console.WriteLine("PASS drag opens the local preview, cancellation makes no network request");
+            // Local replay of the two-step picker and the different result host.
+            // No real image or marketplace session is used by this check.
+            await board.ViewSite(3,0,null);
+            var pane=board.Work.Panes[3,0];var core=pane.Browser.CoreWebView2;
+            const string result="https://s.1688.com/youyuan/index.htm?imageId=local";
+            const string redirected="https://air.1688.com/kapp/1688-search/pc-image-search/?imageId=local";
+            const string verify="https://s.1688.com/youyuan/index.htm/_____tmd_____/punish";
+            string home=Store.All[3].Home;
+            Check(Store.IsImageResults(new Uri(result))&&Store.IsImageResults(new Uri(redirected))&&
+                !Store.IsImageResults(new Uri("https://s.1688.com.invalid/youyuan/index.htm?imageId=1"))&&
+                !Store.IsImageResults(new Uri(verify+"?imageId=1")),"Result host rules");
+            int runs=0,other=0;
+            string scenario="normal";
+            core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested+=(s,e)=>{
+                string addr=e.Request.Uri,html="<meta charset=utf-8><body data-fixture=yes>";
+                if(addr==home){
+                    html+=@"<input type=file id=feedback><div class='imageSearchWrap--v1'>
+                        <div class='imageSearchBtn'><input id=photo type=file accept='.jpg,.jpeg,.png' aria-label='以图搜款'></div>
+                        <div id=panel class='imageSearchPopover'></div></div>";
+                    if(scenario=="busy")html+="<script>panel.innerHTML='<div class=previewList><img></div>'</script>";
+                    if(scenario=="blocked")html+="<div>请完成验证</div>";
+                    html+=@"<script>
+                      photo.onchange=()=>{
+                        const f=photo.files[0];
+                        if(!f || f.name!=='product.jpg' || f.type!=='image/jpeg' || feedback.files.length) return;
+                        panel.innerHTML='<div class=previewList><img>已上传1张图</div><button id=go>搜索</button>';
+                        go.onclick=()=>window.open('"+result+@"');
+                      };</script>";
+                }else if(addr==result){
+                    runs++;
+                    html+="<script>location.replace('"+redirected+"')</script>";
+                }else if(addr==redirected){
+                    html+=@"<div id=offer-list><div class=searchOfferWrapper>
+                       <div data-offer-id=123456><img class=mainImg width=125 height=125 src=https://cbu01.alicdn.com/one.jpg></div>
+                       <div class=offerTitle>桌面文具 旋转订书机</div><div>测试供应有限公司</div><div>生产厂家</div><a href='https://air.1688.com/chat'>采购咨询</a>
+                       </div><div class=searchOfferWrapper><img class=mainImg width=125 height=125 src=https://cbu01.alicdn.com/two.jpg
+                          onclick=""window.open('https://detail.1688.com/offer/222222.html')"">
+                       <div class=offerTitle>办公文具 省力订书机</div><div>多家供应有限公司</div><div>其他供应有限公司</div><a href='https://air.1688.com/chat'>采购咨询</a>
+                       </div><div class=searchOfferWrapper data-offer-id=999998>
+                       <img class=mainImg width=125 src=https://cbu01.alicdn.com/three.jpg>
+                       <div class=offerTitle>商品编号冲突的候选</div><a href='https://detail.1688.com/offer/999999.html'>详情</a>
+                       </div></div>";
+                }else if(addr==Source(3)&&scenario=="manual"){
+                    html+="<h1>订书机外壳供货</h1><div class='od-shop-navigation'>"+
+                          "<a class='shop-company-name' href='/shop/fixture'>测试市方正文具厂</a></div>";
+                }else if(addr==verify)html+="安全验证";
+                else if(addr.Contains("/chat")||addr.Contains("/offer/"))other++;
+                var body=new MemoryStream(Encoding.UTF8.GetBytes(html));
+                e.Response=core.Environment.CreateWebResourceResponse(body,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+            };
+            var jpeg=new byte[]{255,216,255,217};
+            await Load(pane,home);
+            string problem=await pane.SubmitPhoto(jpeg,()=>true);
+            Check(problem==null,"One confirmed image search: "+problem+" on "+pane.CurrentAddress+" result pages="+runs);
+            await Until(()=>pane.DocumentReady&&pane.CurrentAddress==redirected,8,"Scoped image result popup");
+            var items=await pane.Cards(false,true);
+            Check(items.Length==2&&items[0].url==Source(3)&&items[1].url==""&&items.All(x=>x.pageType=="imageOffer"&&x.amount==""),
+                "Real offers isolated from chat links and contradictory IDs");
+            Check(items[0].seller!=null&&items[0].seller.ShopName=="测试供应有限公司"&&items[0].seller.ShopKind=="生产厂家"&&
+                items[0].seller.PlatformCompany==null&&items[1].seller==null,"A search caption cannot establish a legal entity and ambiguous names must be ignored");
+            var filterRows=new[]{items[0],new ShopPane.Observation{title="同一家第二款",seller=new SellerDetails{ShopName=items[0].seller.ShopName}},items[1]};
+            Check(CompareBoard.FilterOffers(filterRows,0).Length==3&&CompareBoard.FilterOffers(filterRows,1).SequenceEqual(items)&&
+                CompareBoard.FilterOffers(filterRows,2).Single()==items[0],"Supplier filters must not merge unknown stores or infer production from a title");
+            Check(await pane.ResolveImageOffer(items[1],new Uri(redirected))=="https://detail.1688.com/offer/222222.html",
+                "User-picked image-only offer");
+            await pane.Browser.CoreWebView2.ExecuteScriptAsync(@"const lazy=document.querySelectorAll('.mainImg')[1];
+                lazy.setAttribute('data-url','//detail.1688.com/offer/333333.html');");
+            Check(await pane.ResolveImageOffer(items[1],new Uri(redirected))=="https://detail.1688.com/offer/333333.html",
+                "A late direct link takes priority over a simulated click");
+            await pane.Browser.CoreWebView2.ExecuteScriptAsync(@"document.querySelectorAll('.mainImg')[1].setAttribute('data-offer-id','222222');");
+            Check(await pane.ResolveImageOffer(items[1],new Uri(redirected))==null,"Two offer IDs must not resolve to one item");
+            Check(other==0&&runs==1&&board.Product==null&&board.Work.Panes[3,1]==null,"No hidden purchase, second account or quote changes");
+            scenario="manual";await Load(pane,Source(3));
+            ulong originalDoc=pane.DocumentId;
+            ((Button)board.Controls.Find("PickPlatformPage",true).Single()).PerformClick();
+            await Until(()=>board.Product!=null&&board.Product.CachedSeller(3,0,Source(3))!=null,8,"No seller from current page");
+            Check(board.Product.SupplierOnly&&board.Product.CachedSeller(3,0,Source(3)).PlatformCompany=="测试市方正文具厂"&&
+                board.Work.Panes.Cast<ShopPane>().Count(x=>x!=null)==1&&pane.DocumentId==originalDoc&&board.Product.Prices[3,0]==null&&
+                !File.Exists(Path.Combine(root,"last-product.xml"))&&!Directory.Exists(Path.Combine(root,"products"))&&
+                !File.Exists(Path.Combine(root,"seller-trace.log")),"Current page must identify this supplier without a quote, navigation or product record");
+            Console.WriteLine("PASS current 1688 detail, factory name, no price, no extra navigation and no product files");
+            await Load(pane,verify);
+            Check((await pane.SubmitPhoto(jpeg,()=>true)).Contains("验证")&&pane.CurrentAddress==verify,"Verification gate must stop");
+            scenario="busy";await Load(pane,home);
+            Check((await pane.SubmitPhoto(jpeg,()=>true)).Contains("已有图片"),"Never replace an existing upload");
+            scenario="blocked";await Load(pane,redirected);await Load(pane,home);
+            Check((await pane.SubmitPhoto(jpeg,()=>true)).Contains("验证")&&pane.HasInlineGate&&runs==1,"Inline verification must stop");
+            var prior=new Comparison(root,items[0].title,""){ImageStore=3,ImagePage=items[0].url,Picked=true};
+            prior.Prices[3,0]=new Offer{Amount=20,Basis="已核对",TermsChecked=true,Link=prior.ImagePage};prior.Save();
+            var next=Comparison.ImageResultName(root,prior.Name,"","https://detail.1688.com/offer/222222.html");
+            Check(next!=prior.Name&&Comparison.ImageResultName(root,prior.Name,"",prior.ImagePage)==prior.Name&&
+                  Comparison.Last(root).Prices[3,0].Confirmed,"Two different image matches with identical titles must not share a quote");
+            Console.WriteLine("PASS image picker, redirect, chat rejection, click-only listing, no price writes, blocked pages and account isolation");
         }
         private static async Task Load(ShopPane p,string url) {
             p.Open(url);await Until(()=>p.CurrentAddress==url,10,"Navigation: "+url);
@@ -161,6 +337,12 @@ namespace TwinShop
             if(!status.Text.Contains("A  同款详情反复回到搜索页"))failures.Add("Saved-link redirect stopped for the wrong reason");
             Check(failures.Count==0,String.Join(" | ",failures));
         }
+        private const string JdPromotion="企业会员6000元补贴，办公设备/易耗品一站式采购！";
+        private const string PromotionOnly="https://item.jd.com/910024.html";
+        private const string SupplierCaption="https://detail.1688.com/offer/910025.html";
+        private static bool latePddSeller;
+        private static bool taoInlineGate;
+        private static int taoDetailReads;
         private static void Intercept(ShopPane p){
             int i=p.Market.Index,j=p.Account=="A"?0:1;
             var core=p.Browser.CoreWebView2;core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
@@ -184,6 +366,31 @@ namespace TwinShop
                 }
                 if(i==2&&u.AbsoluteUri==Source(i))inner="<h1>测试型号 X9 500ml</h1><script type='application/ld+json'>"+
                     "{\"@type\":\"Product\",\"name\":\"测试型号 X9 500ml\",\"url\":\""+Source(i)+"\",\"offers\":{\"@type\":\"Offer\",\"priceCurrency\":\"CNY\",\"price\":"+(120+j)+"}}</script>";
+                 if(u.AbsoluteUri==Source(i)){
+                     if(i==1&&j==1)taoDetailReads++;
+                     if(i==0)inner+="<div id='shopInfo'><a class='shop-name' href='/shop/promo'>"+JdPromotion+"</a></div>"+
+                         (j==0?"<div class='shop-plugin'><div class='top-name'>测试京东工厂店</div><span class='shop-type'>自营</span><a href='/fixture-qualification'>营业执照</a></div>":JdShopAction);
+                    if(i==1&&j==0)inner+="<div class='shopHeader--fixture'><a class='detailWrap--fixture' href='/shop/fixture'><div class='shopNameLevelWrapper--fixture'><span class='shopName--fixture'>测试淘宝店</span> 4.9 好评率99%</div></a><span class='shop-type'>旗舰店</span>"+
+                        "<button type='button' data-href='/shop/fixture'>进店铺</button></div>";
+                     if(i==2)inner+=PddSeller(p.Account,latePddSeller);
+                    if(i==3)inner="<h1>测试型号 X9 500ml</h1><strong itemprop='price'>¥"+(130+j)+"</strong>"+
+                        "<section class='module-od-seller'><a class='shop-name'>测试供货店</a><span class='shop-type'>工厂店</span>"+
+                         "<span class='shop-badge'>超级工厂</span>"+(j==0?"<a href='/fixture-qualification'>企业档案</a>":
+                         "<button type='button' onclick=\"document.querySelector('[data-shop-qualification]').hidden=false\">查看资质</button>")+
+                         (j==0?"<p>公司名称："+Registered[3]+"</p><p>统一社会信用代码：91330000TEST000001</p>":"")+
+                         "<span class='business-model'>经营模式：生产厂家</span><span hidden class='shop-badge'>厂家直销</span></section>"+
+                         (j==1?"<section data-shop-qualification hidden><h2>店铺资质</h2><p>公司名称："+Registered[i]+"</p></section>":"");
+                     inner+="<aside data-recommendations><div data-product-seller><a data-shop-name>无关店铺</a><span data-shop-badge>源头工厂</span></div></aside>"+
+                         "<span data-source-hint>工厂直营</span>";
+                     if(i==1&&j==1&&taoInlineGate)inner="<h1>访问异常提示</h1>";
+                }
+                 if(u.AbsoluteUri==PromotionOnly)inner="<h1>无价测试商品</h1><div id='shopInfo'><a class='shopName' href='/shop/promo'>"+JdPromotion+"</a></div>";
+                 if(u.AbsoluteUri==SupplierCaption)inner="<h1>供应商展示名测试商品</h1><div class='od-shop-navigation'>"+
+                     "<a class='shop-company-name' href='/shop/fixture'>测试供应有限公司</a></div>"+
+                     "<aside><img itemprop='image' src='https://cbu01.alicdn.com/recommend.jpg'></aside>"+
+                     "<div class='module-od-picture-gallery'><div class='od-gallery-preview'><ul class='od-gallery-list'>"+
+                     "<li><img class='preview-img' src='https://cbu01.alicdn.com/product-cover.jpg'></li></ul></div></div>";
+                if(i==0&&u.AbsolutePath=="/910023.html")inner="<h1>无价测试商品</h1><div id='shopInfo'><a class='shopName'>测试无价店</a><span class='shop-type'>工厂店</span></div>";
                 if(i==2&&u.Query.ToLowerInvariant().Contains("m185")&&!u.Query.Contains("card_fixture")){
                     inner="<div><img width='100' height='100' alt='罗技 M185 无线鼠标' onclick=\"location.href='/goods.html?goods_id=300001'\"><span>罗技 M185 无线鼠标</span> ¥8</div>"+
                         "<div><img width='100' height='100' alt='罗技 M185 无线办公鼠标' onclick=\"location.href='/goods.html?goods_id=300002'\"><span>罗技 M185 无线办公鼠标</span> ¥9</div>";
@@ -237,7 +444,170 @@ namespace TwinShop
                 e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(doc)),200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
             };
         }
-        private static async Task Fixtures(CompareBoard b,string root){
+        private const string JdShopAction="<div class='shop-plugin' data-vender-id='765432'><div class='top-name'>测试京东账号B店</div></div>"+
+            "<div class='left-tabs-item'><div class='top-stroll top-shop-btn' onclick=\"const w=window.open('','_blank');setTimeout(()=>{if(w)w.location='/shop/fixture'},100)\">进店逛逛，享更多优惠</div></div>";
+        private static string PddSeller(string account,bool late=false){
+            var shop=account=="B"?"<section class='mall-section' data-fixture-seller><a class='mall-title'>测试拼多多店 B</a><a href='/psnl_verification.html'>营业执照</a></section>":
+                "<div class='goods-container-v2'><div class='IJa5396j' data-fixture-seller><div class='VpqUiHdC'>测试拼多多店 A</div><span>本店已拼7件</span>"+
+                "<a role='button' onclick=\"window.open('/shop/fixture','_blank')\">进店逛逛</a></div></div>";
+            return late?shop.Replace("data-fixture-seller","data-fixture-seller hidden")+
+                "<script>setTimeout(()=>history.replaceState({},'',location.href+'&fixture_decoration=1'),150);"+
+                "setTimeout(()=>{document.querySelector('[data-fixture-seller]').hidden=false},1400)</script>":shop;
+        }
+        private static async Task FactoryChecks(CompareBoard b,string root,SellerLookup companies,CompanyFixtureClient fixtures){
+            string name=Registered[3],url="https://www.qcc.com/firm/123.html",error;
+            string body="<p>企业名称："+name+"</p><p>统一社会信用代码：91330000TEST000001</p><p>登记状态：存续</p><p>经营范围：文具制造；日用品销售</p>";
+            string owners="<table><tr><th>股东名称</th><th>持股比例</th><th>认缴出资额（万元）</th><th>实缴出资额</th></tr>"+
+                "<tr><td>测试文具集团有限公司</td><td>65.5%</td><td>655</td><td>400万元</td></tr>"+
+                "<tr><td>测试股东乙</td><td>34.5％</td><td>345</td><td>未公示</td></tr></table>";
+            string latest=(DateTime.Today.Year-1).ToString();
+            string html=body+"<h3>2023 年度报告</h3>"+owners.Replace("股东乙","股东丙")+"<h3>"+latest+" 年度报告</h3>"+owners+
+                "<div hidden>"+owners+"</div><h3>对外投资</h3>"+owners.Replace("股东乙","股东丁");
+            var result=SellerLookup.ParsePublicCompany(html,url,name);
+            var p=result.Factory;
+            Check(p.Year==latest&&p.Balanced&&p.Owners.Length==2&&p.Owners[0].Subscribed=="655万元"&&p.Owners[0].Paid=="400万元"&&
+                p.Owners[1].Name=="测试股东乙"&&p.Owners[1].Percent==34.5m&&String.IsNullOrEmpty(p.Owners[1].Paid),"Ownership period or amounts incorrect");
+            Check(SellerLookup.ParsePublicCompany(html,url,"别家有限公司")==null&&
+                SellerLookup.VisibleRegistry("https://www.qcc.com.fake.invalid/firm/123.html",html,name,out error)==null&&
+                SellerLookup.VisibleRegistry(url,"<h1>安全验证</h1>"+html,name,out error)==null,"Unrelated company or gate accepted");
+            string head="<title>国家企业信用信息公示系统</title><h1>"+name+"</h1>";
+            Check(SellerLookup.ParsePublicCompany(head+owners,url,name)==null&&
+                SellerLookup.ParsePublicCompany(head+"<p>统一社会信用代码：91330000TEST000001</p>"+owners,url,name).Factory.Balanced,
+                "A company heading without a company-name field must require a unique credit code");
+            var s=new SellerDetails{PlatformCompany=name,PlatformCreditCode="91330000TEST000001",ShopBadges="实地验厂",ShopName="测试供应店",CompanyPublicInfo=result};
+            Check(FactoryAssessment.Evaluate(s,p,false).Grade.StartsWith("A")&&FactoryAssessment.Evaluate(s,p,true).Grade.StartsWith("B"),"Audit evidence or manual cap");
+            s.PlatformCreditCode="91330000TEST000002";
+            Check(FactoryAssessment.Evaluate(s,p,false).Grade=="待核实","Credit code mismatch should not get a grade");
+            s.PlatformCreditCode="91330000TEST000001";
+            s.ShopBadges="超级工厂";
+            Check(FactoryAssessment.Evaluate(s,p,false).Grade.StartsWith("B"),"Marketing alone must not earn A");
+            var conflict=SellerLookup.ParsePublicCompany(body+owners.Replace("34.5","84.5"),url,name).Factory;
+            Check(conflict.Conflict&&FactoryAssessment.Evaluate(s,conflict,false).Grade=="待核实","Above 100 percent accepted");
+            var trade=SellerLookup.ParsePublicCompany(body.Replace("文具制造","文具销售"),url,name).Factory;
+            Check(FactoryAssessment.Evaluate(s,trade,false).Grade.StartsWith("C"),"Trading scope");
+            trade.Status="吊销，未注销";
+            Check(FactoryAssessment.Evaluate(s,trade,false).Grade.StartsWith("D"),"Revocation risk");
+            var history=SellerLookup.ParsePublicCompany("<p>企业名称："+name+"</p><h3>2023 年度报告</h3><p>登记状态：注销</p>"+owners,url,name);
+            Check(FactoryAssessment.Evaluate(s,history.Factory,false).Grade=="待核实","A prior annual report is not current registration");
+            trade.Retrieved=DateTime.Now.AddDays(-31);
+            Check(FactoryAssessment.Evaluate(s,trade,false).Grade=="待更新"&&!SellerLookup.ProductionScope("不得生产；委托加工；制造设备销售"),"Stale or excluded scope");
+            var voted=SellerLookup.ParsePublicCompany(body+owners.Replace("持股比例","表决权比例"),url,name);
+            Check(voted.Factory.Owners.All(o=>!o.Percent.HasValue)&&!voted.Factory.Balanced&&voted.ParentCompany.Status!=PublicFact.Disclosed,"Voting or contribution inferred as ownership");
+            string pasted="企业名称："+name+"\r\n登记状态：在业\n经营范围：电子元件加工\n股东名称\t持股比例\t认缴出资额\n测试甲\t80%\t8万元\n测试乙\t20%\t2万元";
+            var manual=SellerLookup.ImportFactory(name,pasted,out error);
+            Check(manual!=null&&manual.Balanced&&manual.Owners.Length==2,"Visible text import "+error);
+            var risk=new SellerDetails{PlatformCompany=name,CompanyPublicInfo=SellerLookup.ParsePublicCompany(body.Replace("存续","注销"),url,name)};
+            Check(FactoryAssessment.Evaluate(risk,manual,true).Grade=="待核实","Manual evidence must not conceal registration risk");
+            Check(SellerLookup.ImportFactory(name,pasted.Replace(name,"其他有限公司"),out error)==null&&
+                SellerLookup.ImportFactory(name,pasted.Replace("测试乙","测试甲"),out error)==null,"Manual mismatched or duplicated names");
+            var noPercent=SellerLookup.ImportFactory(name,name+"\n股东 | 认缴出资额（万元） | 实缴出资额（万元）\n测试甲 | 10 | 5",out error);
+            Check(noPercent!=null&&noPercent.Owners.Single().Percent==null&&noPercent.Owners.Single().Paid=="5万元","GSXT contributions without percentages "+error);
+            Console.WriteLine("PASS exact company, latest period, direct owners, paid vs subscribed, conflict, stale, status and A/B/C/D gates");
+            b.Product=new Comparison(root,"股权测试","1件");var d=b.Product;d.MatchedLinks[3]=Source(3);
+            d.Prices[3,0]=new Offer{Amount=52,Link=Source(3),Seller=new SellerDetails{PlatformCompany=name,ShopName="测试店"}};
+            d.Prices[3,1]=new Offer{Amount=55,Link=Source(3),Seller=new SellerDetails{ShopName="测试店"}};
+            b.Draw();
+            await Until(()=>d.Prices[3,0].Seller.CompanyPublicInfo!=null,6,"Async profile");
+            Check(fixtures.Searches==1&&b.Controls.Find("FactoryReview0",true).Single().Visible&&!b.Controls.Find("FactoryReview1",true).Single().Visible&&
+                d.Prices[3,1].Seller.CompanyPublicInfo==null,"Account isolation / row visibility");
+            d.Prices[3,1].Seller.PlatformCompany=name;d.Prices[3,0].Seller.SelectedFactory=manual;b.Draw();d.Save();
+            var saved=Comparison.Last(root);
+            Check(fixtures.Searches==1&&d.Prices[3,0].Seller.SelectedFactory.Balanced&&d.Prices[3,1].Seller.SelectedFactory==null&&
+                d.Prices[3,1].Seller.CompanyPublicInfo.Factory.Balanced&&saved.Prices[3,1].Amount==55&&
+                saved.Prices[3,0].Seller==null&&saved.Prices[3,1].Seller==null,"A/B deduplication and price-only restore");
+            string path=Directory.GetFiles(Path.Combine(root,"products"),"*.xml").Single();
+            var xml=System.Xml.Linq.XElement.Load(path);
+            Check(!xml.Descendants("seller").Any()&&!xml.ToString().Contains(name),"Company details leaked into price history");
+            var legacy=new System.Xml.Linq.XElement("seller",new System.Xml.Linq.XAttribute("platformCompany",name),
+                new System.Xml.Linq.XElement("publicCompany",new System.Xml.Linq.XAttribute("name",name)));
+            xml.Element("offer").Add(legacy);xml.Save(path);
+            Check(Comparison.Last(root).Prices[3,0].Seller==null,"Legacy company data was reused");
+            xml.SetAttributeValue("scope","supplier");xml.Save(path);
+            Check(Comparison.Last(root)==null&&Comparison.Open(root,d.Name,d.Spec,true).Prices[3,0]==null,"Legacy supplier searches cannot open as price comparisons");
+            xml.SetAttributeValue("scope",null);xml.Save(path);
+            var transient=new Comparison(Path.Combine(root,"supplier-test"),d.Name,d.Spec){SupplierOnly=true,ImageStore=3,Picked=true,ImagePage=Source(3)};
+            transient.Prices[3,0]=d.Prices[3,0];transient.Save();transient.TraceSeller(3,0,"字段","","公司",null,Source(3),"详情",null);
+            Check(!Directory.Exists(transient.Root),"Supplier search must not write local product, trace or company files");
+            companies.BeginCompanyQuery();
+            var live=await companies.SearchPublicCompany(name);
+            Check(fixtures.Searches==2&&live!=d.Prices[3,0].Seller.CompanyPublicInfo,"A new query must not reuse previous company information");
+            var changed=d.Prices[3,0].Seller;changed.PlatformCompany="别家有限公司";changed.ApplyCompanyPolicy(3);
+            Check(changed.SelectedFactory==null&&changed.CompanyPublicInfo==null,"Old equity survived changed seller");
+            d.BeginSupplierRead(1);
+            Check(d.Prices[3,1].Seller==null&&d.CachedSeller(3,1,Source(3))==null&&d.Prices[3,1].Amount==55,"New search kept stale company or lost price");
+            var blocked=await companies.SearchPublicCompany("测试被拦店");
+            Check(blocked.Factory==null&&blocked.SocialInsurance.Status==PublicFact.Unavailable&&
+                await companies.SearchPublicCompany("测试被拦店")==blocked&&fixtures.BlockedRequests==1,"Blocked registry retries");
+            Console.WriteLine("PASS fresh online lookup per query, no local company history, no supplier writes, legacy isolation and gates");
+            using(var dialog=new FactoryDialog(new FactoryCard(d,Source(3),s,"测试公司信息"),0,root,companies,delegate{return true;})){
+                dialog.StartPosition=FormStartPosition.Manual;dialog.Location=new Point(-8000,80);dialog.Show(b);await Task.Delay(160);
+                var grid=(DataGridView)dialog.Controls.Find("DirectOwners",true).Single();
+                Check(grid.Rows.Count==2&&grid.Rows[0].Cells[1].Value.ToString()=="65.5%"&&dialog.Controls.Find("FactoryGrade",true).Single().Text.Contains("B级 ·"),"Factory dialog content");
+                using(var bitmap=new Bitmap(dialog.Width,dialog.Height)){
+                    dialog.DrawToBitmap(bitmap,new Rectangle(Point.Empty,dialog.Size));bitmap.Save(Path.Combine(root,"factory.png"));
+                }
+                s.PlatformCreditCode="91330000TEST000002";
+                dialog.Present(new FactoryCard(d,Source(3),s,"信用代码不一致"));
+                Check(grid.Rows.Count==0&&dialog.Controls.Find("FactoryGrade",true).Single().Text.Contains("待核实"),"Mismatched credit code must hide equity");
+                dialog.Close();
+            }
+            using(var browser=new RegistryDialog(root,name)){
+                var view=browser.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single();
+                view.CreationProperties.AdditionalBrowserArguments="--proxy-server=http://127.0.0.1:1";
+                view.CoreWebView2InitializationCompleted+=(sender,e)=>{
+                    if(!e.IsSuccess)return;
+                    var engine=view.CoreWebView2;
+                    engine.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+                    engine.WebResourceRequested+=(s1,r)=>{
+                        string response="<html><body>"+html+"<div style='display:none'>"+owners+"</div></body></html>";
+                        if(r.Request.Uri.StartsWith("https://www.tianyancha.com/company/")){
+                            string count=r.Request.Uri.EndsWith("001")?"-":"0人";
+                            string organization=r.Request.Uri.EndsWith("001")?"示范集团<br/>示范集团有限公司":
+                                "<a href='/company/101'>示范集团</a> <a href='/company/101'>示范集团有限公司</a>";
+                            if(r.Request.Uri.EndsWith("003"))organization=organization.Replace("101'>示范集团有限公司","102'>示范集团有限公司");
+                            response="<html><head><title>"+name+"_工商信息</title></head><body><h1>"+name+"</h1>"+
+                                "<table><tr><td>统一社会信用代码</td><td>91330000TEST000001</td><td>登记状态</td><td>存续</td></tr>"+
+                                "<tr><td>参保人数</td><td>"+count+" （"+latest+"年报）</td></tr></table>"+
+                                "<table><tr><th>股东名称</th><th>持股比例</th></tr>"+
+                                "<tr><td>张<br/>张甲乙<br/>受益所有人<br/>实际控制人</td><td>50%</td></tr>"+
+                                "<tr><td>李 <a href='/human/2233'>李乙丙</a> 6</td><td>30%</td></tr>"+
+                                "<tr><td>"+organization+"</td><td>20%</td></tr></table></body></html>";
+                        }
+                        var data=new MemoryStream(Encoding.UTF8.GetBytes(response));
+                        r.Response=engine.Environment.CreateWebResourceResponse(data,200,"OK","Content-Type: text/html; charset=utf-8");
+                    };
+                };
+                browser.StartPosition=FormStartPosition.Manual;browser.Location=new Point(-8000,80);browser.Show(b);
+                await Until(()=>view.CoreWebView2!=null&&view.CoreWebView2.Source.Contains("www.gsxt.gov.cn"),10,"Company browser did not open");
+                var core=view.CoreWebView2;
+                core.Navigate(url);
+                string visible=null;
+                for(int i=0;i<30;i++){
+                    await Task.Delay(150);visible=ShopPane.Json.Deserialize<string>(await core.ExecuteScriptAsync(RegistryDialog.VisibleHtml));
+                    if(core.Source==url&&visible!=null&&visible.Contains(name))break;
+                }
+                var shown=SellerLookup.VisibleRegistry(core.Source,visible,name,out error);
+                Check(shown!=null&&shown.Balanced&&shown.Owners.Length==2&&shown.Year==latest,"Browser profile DOM "+error);
+                foreach(string number in new[]{"001","002","003"}){
+                    string test="https://www.tianyancha.com/company/123"+number;
+                    core.Navigate(test);
+                    for(int n=0;n<30;n++){
+                        await Task.Delay(120);visible=ShopPane.Json.Deserialize<string>(await core.ExecuteScriptAsync(RegistryDialog.VisibleHtml));
+                        if(core.Source==test&&visible!=null&&visible.Contains("张甲乙")&&visible.Contains(number=="001"?"<td>-</td>":"<td>0人</td>")&&
+                            visible.Contains(number=="003"?"<td>未披露</td>":"<td>示范集团有限公司</td>"))break;
+                    }
+                    var data=SellerLookup.ParsePublicCompany(visible,test,name);
+                    var expected=number=="003"?new[]{"张甲乙","李乙丙"}:new[]{"张甲乙","李乙丙","示范集团有限公司"};
+                    Check(data!=null&&data.Factory.Owners.Select(o=>o.Name).SequenceEqual(expected)&&data.Factory.Balanced==(number!="003")&&
+                        data.SocialInsurance.Year==latest&&(number=="001"?data.SocialInsurance.Status==PublicFact.Unpublished:data.SocialInsurance.Value=="0 人")&&
+                        FactoryAssessment.Evaluate(new SellerDetails{PlatformCompany=name},data.Factory,false).Grade=="待核实",
+                        "Visible owner names, unavailable headcount, explicit zero, or missing scope");
+                }
+                browser.Close();
+            }
+            Console.WriteLine("PASS Windows dialog, WebView2 visible-only profile extraction, hidden and investment rows excluded");
+        }
+        private static async Task Fixtures(CompareBoard b,string root,SellerLookup companies,CompanyFixtureClient sellerFixtures){
             Check(Identity.Barcode("036000291452")==Identity.Barcode("0036000291452")&&Identity.Barcode("036000291452")!="","Valid GTIN-12/13 equivalence");
             Check(Identity.Barcode("036000291453")==""&&Identity.Barcode("00000000")=="","Invalid GTIN");
             var refId=new Identity{gtin="036000291452",model="X9"};
@@ -262,7 +632,10 @@ namespace TwinShop
             b.StartProduct("测试型号 X9","500ml");
             try{await Until(()=>b.Product.Prices.Cast<Offer>().All(x=>x!=null),22,"Missing platform quotations");}
             catch{foreach(var pane in b.Work.Panes){Console.WriteLine(pane.Market.Name+" "+pane.Account+" "+pane.CurrentAddress+" query="+pane.QueryVersion+" ready="+pane.DocumentReady);}throw;}
-            for(int i=0;i<4;i++)for(int j=0;j<2;j++) Check(b.Product.Prices[i,j].Amount==100+i*10+j && b.Product.Prices[i,j].Basis==(i==2?"详情参考":"搜索参考"),"Wrong quotation");
+            await Until(()=>b.Product.Prices[3,1].Seller!=null&&b.Product.Prices[3,0].Seller!=null&&
+                b.Product.Prices[0,0].Seller!=null&&b.Product.Prices[0,1].Seller!=null&&b.Product.Prices[1,0].Seller!=null&&
+                b.Product.Prices[2,0].Seller!=null&&b.Product.Prices[2,1].Seller!=null,12,"Seller observations did not reach both account rows");
+            for(int i=0;i<4;i++)for(int j=0;j<2;j++) Check(b.Product.Prices[i,j].Amount==100+i*10+j && b.Product.Prices[i,j].Basis==(i>=2?"详情参考":"搜索参考"),"Wrong quotation");
             var persisted=Comparison.Last(root);
             for(int i=0;i<4;i++){
                 Check(b.Product.MatchedLinks[i]==Source(i)&&persisted.MatchedLinks[i]==Source(i),"Shared listing was not saved");
@@ -271,10 +644,161 @@ namespace TwinShop
                     Store.SameDetail(Store.All[i],b.Work.Panes[i,1].CurrentAddress,Source(i)),12,"Automatic detail navigation");
             }
             Console.WriteLine("PASS four shared auto-selected links across eight browser sessions, persisted selection, size/trim/model and minimum-order conflicts");
+            var jd=persisted.Prices[0,0].Seller;var tao=persisted.Prices[1,0].Seller;var factory=b.Product.Prices[3,0].Seller;
+            Check(persisted.Prices[3,0].Seller==null&&persisted.Prices[3,1].Seller==null,"1688 seller must never be restored from price records");
+            Check(jd.ShopName=="测试京东工厂店"&&jd.ShopKind=="自营"&&tao.ShopName=="测试淘宝店"&&tao.ShopKind=="旗舰店"&&
+                factory.ShopName=="测试供货店"&&factory.ShopKind=="工厂店"&&factory.ShopBadges=="超级工厂"&&
+                factory.SourceHint=="经营模式：生产厂家","Visible seller fields round-trip; hidden and unrelated evidence excluded");
+            for(int i=0;i<3;i++)for(int j=0;j<2;j++){
+                var label=b.Controls.Find("Seller"+i+j,true).Single();
+                Check(!label.Text.Contains("注册公司")&&label.AccessibleDescription.Contains("注册公司原因："+SellerDetails.CompanyOnly1688),
+                    "Non-1688 row must show why the company is missing: "+Store.All[i].Name+" "+j);
+                var seller=persisted.Prices[i,j].Seller;
+                if(i==1&&j==1)continue; // This row has no seller observation.
+                Check(seller.PlatformCompany==null&&seller.CompanyName==null&&seller.ResolvedCompany==null&&seller.LookupQuery==null&&
+                    seller.CompanyLevel==null&&seller.LookupStatus==SellerDetails.CompanySkipped&&seller.CompanyReason==SellerDetails.CompanyOnly1688,
+                    "Non-1688 seller must not retain company data: "+Store.All[i].Name+" "+j);
+            }
+            var hiddenCompany=b.Product.Prices[3,1].Seller;
+            Check(factory.PlatformCompany==Registered[3]&&factory.PlatformCreditCode=="91330000TEST000001"&&factory.CompanyLevel==SellerDetails.PlatformDisplay&&factory.CompanyName==null&&
+                factory.ResolvedCompany==null&&factory.ResolveBasis=="1688商品详情店铺处可见登记主体字段"&&
+                b.Controls.Find("Seller30",true).Single().Text=="A  工厂 / 供应商  "+Registered[3],"Visible 1688 company must retain platform-only provenance");
+            Check(hiddenCompany.ShopName=="测试供货店"&&hiddenCompany.PlatformCompany==null&&hiddenCompany.CompanyLevel==null&&
+                hiddenCompany.CompanyReason=="1688 商品详情未直接展示公司名"&&
+                b.Controls.Find("Seller31",true).Single().Text=="B  测试供货店 · 注册公司：未取到","Hidden 1688 company must not be opened or borrowed from account A");
+            Check(persisted.Prices[0,1].Seller.ShopName=="测试京东账号B店","JD B must retain its own shop name");
+            await Until(()=>b.Product.Prices[3,0].Seller.CompanyPublicInfo!=null,5,"Missing automatic 1688 profile");
+            Check(sellerFixtures.UnauthenticatedQualifications==0&&sellerFixtures.Searches==1&&
+                b.Product.Prices[3,0].Seller.CompanyPublicInfo.Factory.Balanced&&hiddenCompany.CompanyPublicInfo==null,
+                "Only the directly named 1688 supplier may trigger a public lookup, without opening qualifications");
+            var jdDirect=(await b.Work.Panes[0,1].ReadSeller(Source(0),b.Work.Panes[0,1].DocumentId)).seller;
+            Check(jdDirect.ShopLink=="https://mall.jd.com/index-765432.html"&&!jdDirect.ShopAction,"JD must resolve the scoped shop ID without activating the entry control");
+            Check(persisted.Prices[1,1].Seller==null&&b.Controls.Find("Seller11",true).Single().Text=="B   店铺未取到", "Missing seller must not borrow from account A or recommendations");
+            Check(b.Controls.Find("Seller20",true).Single().Text=="A   测试拼多多店 A"&&
+                b.Controls.Find("Seller21",true).Single().Text=="B   测试拼多多店 B", "Seller evidence must align with each account price");
+            var choice=b.Controls.Find("SourceChoice",true).Single();var sourceReason=b.Controls.Find("SourceReason",true).Single();
+            Check(b.Controls.Find("FactoryReview0",true).Single().Text.Contains("信用评级 B级")&&!b.Controls.Find("FactoryReview1",true).Single().Visible&&sourceReason.Text.Contains("测试控股有限公司"),
+                "A visible company name and an explicit producer badge must not imply verified origin or a recommendation");
+            Console.WriteLine("PASS seller fields across four platforms, 1688-only company display, XML and account isolation");
+            // Standalone legacy lookups have a separate cache from the 1688 profile.
+            var trading=await companies.Search(Store.All[0],Registered[0],"测试京东工厂店");
+            Check(trading.FactoryJudgement==SellerLookup.Trading,"Standalone lookup must distinguish trading from manufacturing");
+            var publicFactory=SellerDetails.Read((await companies.Search(Store.All[3],Registered[3],null)).Xml());
+            Check(publicFactory.Shareholders=="测试控股有限公司"&&publicFactory.RelatedCompanies=="测试关联有限公司"&&
+                publicFactory.EquitySummary.Contains("非完整控股链")&&publicFactory.FactoryJudgement==SellerLookup.Factory&&
+                publicFactory.FactoryBasis.Contains("文具制造"),"Standalone public evidence must round-trip without hidden fields");
+            int searches=sellerFixtures.Searches;
+            Check((await companies.Search(Store.All[0],Registered[0],"不同账号店名")).LookupStatus==SellerLookup.Found&&sellerFixtures.Searches==searches,"Company search should reuse result across accounts");
+            Check((await companies.Search(Store.All[0],null,"测试加工店")).FactoryJudgement==SellerLookup.Factory,"Explicit shop/company match with manufacturing scope");
+            Check((await companies.Search(Store.All[1],null,"测试空结果店")).LookupStatus==SellerLookup.Missing,"Empty search must stay unknown");
+            Check((await companies.Search(Store.All[1],null,"测试需登录店")).LookupStatus==SellerLookup.Login,"Public profile login gate must remain explicit");
+            var inferred=new SellerDetails();inferred.UsePublicCompany(await companies.Search(Store.All[2],null,"测试拼多多店 B"),false);
+            Check(inferred.CompanyName==null&&inferred.CompanyLevel==SellerDetails.Inferred,"Standalone search inference must not populate the registered company field");
+            var blockedCompany=await companies.Search(Store.All[1],null,"测试被拦店");
+            Check(blockedCompany.LookupStatus==SellerLookup.Blocked&&blockedCompany.FactoryJudgement==SellerLookup.Unknown&&blockedCompany.ResolvedCompany==null&&
+                (await companies.Search(Store.All[0],null,"测试被拦店")).LookupStatus==SellerLookup.Blocked&&sellerFixtures.BlockedRequests==1,
+                "Public profile throttle must stop repeated requests across searches");
+            var refresh=new[]{new SellerDetails{ShopName=JdPromotion,CompanyName="错误旧主体",LookupStatus=SellerLookup.Found},new SellerDetails(),
+                new SellerDetails{CompanyName="旧登记名称",LookupStatus=SellerLookup.Missing}};
+            var refreshedShops=new[]{"测试京东工厂店","测试淘宝店","测试拼多多店 A"};
+            var untouched=b.Product.Prices[2,1].Seller;
+            for(int i=0;i<refresh.Length;i++)b.Product.Prices[i,0].Seller=refresh[i];
+            latePddSeller=true;
+            for(int i=0;i<refresh.Length;i++){
+                b.SearchAgain(0,i);
+                Check(b.Product.Prices[i,0].Seller==null,"Refresh must discard an incomplete old Seller immediately");
+            }
+            await Until(()=>Enumerable.Range(0,refresh.Length).All(i=>{
+                var q=b.Product.Prices[i,0];return q!=null&&q.Seller!=null&&q.Seller.ShopName==refreshedShops[i]&&
+                    q.Seller.CompanyName==null&&q.Seller.LookupStatus==SellerDetails.CompanySkipped;
+            }),15,"Refresh did not reacquire seller, including the shop block rendered after the detail price");
+            latePddSeller=false;
+            Check(b.Product.Prices[2,1].Seller==untouched,"Seller refresh must not disturb the other account");
+            Console.WriteLine("PASS stale/late seller refresh and account isolation");
+            b.Product.Prices[0,1].Seller=null;b.Product.Prices[2,0].Seller=null;b.Product.Prices[2,1].Seller=new SellerDetails();b.Product.Save();
+            latePddSeller=true;
+            b.StartProduct(b.Product.Name,b.Product.Spec);
+            await Until(()=>b.Product.Prices[0,1].Seller!=null&&b.Product.Prices[0,1].Seller.ShopName=="测试京东账号B店"&&
+                Enumerable.Range(0,2).All(j=>b.Product.Prices[2,j].Seller!=null&&b.Product.Prices[2,j].Seller.ShopName=="测试拼多多店 "+(j==0?"A":"B")),24,
+                "Four-site refresh did not rebuild empty JD B and delayed PDD A/B sellers");
+            var refreshed=Comparison.Last(root);
+            Check(refreshed.Prices[0,1].Seller.ShopName=="测试京东账号B店"&&refreshed.Prices[2,0].Seller.ShopName=="测试拼多多店 A"&&
+                refreshed.Prices[2,1].Seller.ShopName=="测试拼多多店 B","Four-site refresh must write each seller back to its own XML row");
+            Check(b.Product.Prices[2,1].Seller!=untouched,"Four-site refresh must replace the incomplete PDD B seller with its own new observation");
+            var ledger=new Comparison(root,"卖家写回测试","");
+            string item=Source(2);
+            var pending=new SellerDetails{ShopName="测试店 B",LookupStatus=SellerDetails.Querying};
+            ledger.Prices[2,1]=new Offer{Link=item,Seller=pending};
+            // Use 1688 for the incomplete-company reset: a known PDD shop no longer needs company refresh.
+            string supplier=Source(3);
+            ledger.Prices[3,1]=new Offer{Link=supplier,Seller=pending};
+            Check(ledger.ResetIncompleteSeller(3,1)&&ledger.Prices[3,1].Seller==null&&
+                ledger.SellerFallback(3,1,supplier).ShopName=="测试店 B","Seller reset must retain last known fallback while leaving the incomplete slot open");
+            Check(!ledger.ResetIncompleteSeller(2,1)&&ledger.Prices[2,1].Seller==pending,"A known PDD shop must not reset for missing company data");
+            ledger.Prices[2,1]=new Offer{Link=item+"&share=1"};
+            ledger.SetSeller(2,1,item,new SellerDetails{ShopName=pending.ShopName,CompanyName=Registered[2],PlatformCompany=Registered[2]});
+            Check(ledger.Prices[2,1].Seller.ShopName=="测试店 B"&&ledger.Prices[2,1].Seller.CompanyName==null&&
+                ledger.Prices[2,1].Seller.PlatformCompany==null&&ledger.CachedSeller(2,0,item)==null,"Late shop data must reach its own replacement quote without carrying PDD company data");
+            ledger.SetSeller(2,1,item,new SellerDetails());
+            Check(ledger.Prices[2,1].Seller.ShopName=="测试店 B","Blank observations must not overwrite known seller names");
+            Check(pending.EndTimedOut()&&!pending.EndTimedOut()&&pending.LookupStatus==SellerDetails.TimedOut&&
+                pending.CompanyReason==SellerDetails.TimedOut&&pending.ShopName=="测试店 B"&&
+                SellerDetails.Read(pending.Xml()).CompanyReason==SellerDetails.TimedOut,"Timeout must be terminal, preserve known fields, and round-trip its reason");
+            Console.WriteLine("PASS keyed late writeback after reset, PDD B renewal, blank merge and terminal timeout XML");
+            latePddSeller=false;
+            var aliPane=b.Work.Panes[3,0];await Load(aliPane,SupplierCaption);
+            var observedSupplier=await aliPane.Observe("");
+            Check(observedSupplier.image=="https://cbu01.alicdn.com/product-cover.jpg","1688 detail must use its gallery before recommendations");
+            var companyCaption=observedSupplier.seller;
+            Check(companyCaption!=null&&companyCaption.ShopName==Registered[3]&&companyCaption.PlatformCompany==Registered[3]&&
+                companyCaption.CompanyName==null&&companyCaption.ResolveBasis.Contains("未单独核验执照"),
+                "1688 company-style supplier display field needs explicit provenance");
+            var display=new SellerDetails{PlatformCompany=companyCaption.PlatformCompany,CompanyLevel=SellerDetails.PlatformDisplay};
+            display.UsePublicCompany(await companies.Search(Store.All[3],Registered[3],null,true),true);
+            Check(SellerDetails.Read(display.Xml()).CompanyLevel==SellerDetails.OfficialMatch&&display.CompanyName==Registered[3],"1688 supplier requires same-name confirmation from the official register");
+            var unresolved=new SellerDetails{PlatformCompany=Registered[0],CompanyLevel=SellerDetails.PlatformDisplay};
+            unresolved.UsePublicCompany(await companies.Search(Store.All[3],Registered[0],null,true),true);
+            Check(unresolved.CompanyName==null&&unresolved.CompanyLevel==SellerDetails.PlatformDisplay,"Commercial directory alone must not verify a supplier display name");
+            Console.WriteLine("PASS four-site refresh rebuilds same-listing JD B and both delayed PDD rows in XML; 1688 supplier-caption provenance");
+            var jdPane=b.Work.Panes[0,0];await Load(jdPane,PromotionOnly);
+            Check((await jdPane.Observe("无价测试商品")).seller==null&&
+                SellerDetails.Read(new SellerDetails{ShopName=JdPromotion,CompanyName="错误旧主体"}.Xml())==null,"JD promotion must not be a shop even in a marked node, link, or legacy XML");
+            Console.WriteLine("PASS JD promotion ignored in live-shaped markup and stale XML");
+            foreach(int i in new[]{0,3}){
+                var pane=b.Work.Panes[i,1];
+                string gate=new Uri(new Uri(Source(i)),i==0?"/risk_handler.html":"/punish/check").AbsoluteUri;
+                await Load(pane,gate);
+                ulong blockedDocument=pane.DocumentId;
+                b.SearchAgain(1,i);b.SearchAgain(1,i);
+                Check(pane.DocumentReady&&pane.QueryVersion<0&&pane.CurrentAddress==gate&&pane.DocumentId==blockedDocument,
+                    "Refresh must not retry a known platform gate: "+pane.Market.Name);
+                await Load(pane,Source(i));
+            }
+            Console.WriteLine("PASS JD risk_handler and 1688 punish stop automated retries");
+            taoInlineGate=true;b.SearchAgain(1,1);
+            await Until(()=>b.Work.Panes[1,1].HasInlineGate&&b.Product.Prices[1,1].Seller!=null&&
+                b.Product.Prices[1,1].Seller.DetailGate==SellerLookup.Blocked&&String.IsNullOrWhiteSpace(b.Product.Prices[1,1].Seller.ShopName)&&
+                b.Product.Prices[1,1].Seller.CompanyReason==SellerDetails.CompanyOnly1688,10,"Taobao inline access gate must be recorded without a fake seller name");
+            int blockedReads=taoDetailReads;b.SearchAgain(1,1);b.SearchAgain(1,1);
+            Check(taoDetailReads==blockedReads&&Comparison.Last(root).Prices[1,1].Seller.DetailGate==SellerLookup.Blocked,
+                "Taobao inline gate must survive refresh and persist to XML");
+            var gateEvidence=Comparison.Last(root).SellerRestrictions[1,1];
+            Check(gateEvidence!=null&&gateEvidence.ShopReason=="平台验证"&&gateEvidence.CompanyReason=="平台验证"&&
+                File.ReadAllText(Path.Combine(root,"seller-trace.log")).Contains("访问异常提示"),"Gate evidence must persist per account and field with a readable trace");
+            taoInlineGate=false;await Load(b.Work.Panes[1,1],Source(1));
+            Console.WriteLine("PASS Taobao inline gate persists and does not retry");
             var pdd=b.Work.Panes[2,0];
+            await b.ViewSite(2,0,null);
+            await Load(pdd,Source(2));
+            await pdd.Browser.CoreWebView2.ExecuteScriptAsync("document.body.innerHTML='<main><div data-store-info><span data-store-name>测试拼多多新布局店</span></div></main>'");
+            var mall=await pdd.ReadSeller(Source(2),pdd.DocumentId);
+            Check(mall.seller.ShopName=="测试拼多多新布局店"&&mall.excerpt.Contains(mall.seller.ShopName),"PDD semantic store block and visible evidence must be captured together");
+            await pdd.Browser.CoreWebView2.ExecuteScriptAsync("document.body.innerHTML='<main>打开拼多多APP查看店铺</main>'");
+            var appGate=await pdd.ReadSeller(Source(2),pdd.DocumentId);
+            Check(appGate.seller==null&&appGate.status=="平台不提供"&&appGate.excerpt.Contains("APP查看店铺"),"PDD app-only restriction must not be treated as a shop name");
             await Load(pdd,pdd.Market.Search("M185")+"&card_fixture=1");
-            var preview=b.Controls.Find("PickPreview0",true).Single().Parent;
-            await Until(()=>preview.Controls.OfType<Label>().Any(label=>label.Text=="罗技 M185 鼠标 黑色灰边"),6,"Manual search did not refresh the suggestion card");
+            var preview=b.Controls.Find("PreviewTitle0",true).Single();
+            await Until(()=>preview.Visible&&preview.Text=="罗技 M185 鼠标 黑色灰边",6,"Manual search did not refresh the suggestion card");
             var card=await pdd.Observe(target,new Identity(),"1件");
             Check(card.status=="待核候选"&&String.IsNullOrEmpty(card.amount)&&String.IsNullOrEmpty(card.url)&&await pdd.OpenResultCard(card),"Linkless PDD card must open without publishing its list price");
             await Until(()=>pdd.CurrentAddress==Source(2),5,"Open PDD product card");
@@ -310,7 +834,8 @@ namespace TwinShop
             await Load(a,a.Market.Login);await Load(other,other.Market.Login);
             await a.Browser.CoreWebView2.ExecuteScriptAsync("document.cookie='fixture=A;path=/;max-age=3600';localStorage.setItem('s','left')");
             await other.Browser.CoreWebView2.ExecuteScriptAsync("document.cookie='fixture=B;path=/;max-age=3600';localStorage.setItem('s','right')");
-            var phones=new Phones{A="13000000000",B="13100000000"};phones.Save(root);
+            // Non-dialable placeholders for the isolated, local fixture pages.
+            var phones=new Phones{A="1"+new string('0',9)+"1",B="1"+new string('0',9)+"2"};phones.Save(root);
             Check(Phones.Load(root).A==phones.A&&!File.ReadAllText(Path.Combine(root,"accounts.xml")).Contains(phones.A),"Phone storage");
             for(int i=0;i<4;i++){
                 var p=b.Work.Panes[i,0];await Load(p,p.Market.Login);
@@ -404,6 +929,12 @@ namespace TwinShop
                 await Until(()=>delayedSearches.Count>0&&taoRow.Controls.Cast<Control>().Any(c=>c.Text.Contains("A 读取超时")),26,"Taobao A remained stuck");
                 Console.WriteLine("PASS Taobao A pending navigation reaches visible timeout");
             }finally{foreach(var held in delayedSearches)held.Complete();delayedSearches.Clear();}
+            b.Product=new Comparison(root,"无价测试商品",""){Picked=true,ImageStore=0,ImagePage="https://item.jd.com/910023.html"};
+            b.SearchAgain(0,0);
+            await Until(()=>b.Controls.Find("Seller00",true).Single().Text=="A   测试无价店",10,"Missing price should not hide an observed seller");
+            var unpriced=Comparison.Open(root,"无价测试商品","");Check(unpriced.UnpricedSellers[0,0]!=null&&unpriced.UnpricedSellers[0,0].Item2.ShopName=="测试无价店","Unpriced seller observation must be persisted");
+            Check(b.Product.Prices[0,0]==null&&choice.Text=="源头工厂：未核验","An unpriced seller must not create a quote or recommendation");
+            Console.WriteLine("PASS selected detail keeps visible seller when its price is unavailable without creating an offer");
             Comparison.Open(root,"测试型号 X9","500ml");
             Console.WriteLine("PASS pasted link selects matching detail product, ignores adjacent JSON-LD, invalidates old confirmed price");
         }
@@ -822,6 +1353,8 @@ namespace TwinShop
             Console.WriteLine("PASS three separate devices, same platform and account; actual dialog save, amount, percent, equal and incomplete observations");
         }
         private static async Task Restart(CompareBoard b){
+            Check(b.Product==null&&b.Work==null,"Startup should wait for an explicit action");
+            ((Button)b.Controls.Find("LastComparison",true).Single()).PerformClick();
             Check(b.Product!=null&&b.Product.Prices.Cast<Offer>().All(x=>x!=null)&&b.Product.Prices[0,0].Confirmed,"Quote persistence");
             Check(b.Product.Devices[0,0]!=null&&b.Product.Devices[0,0].Prices.Count==3&&
                 b.Product.Devices[0,0].Spread=="差 ¥10 · 高 11.11%"&&b.Product.Devices.Cast<DeviceCheck>().Count(g=>g!=null)==1,"Device group persistence and isolation");

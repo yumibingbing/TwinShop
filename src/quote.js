@@ -1,4 +1,5 @@
 (function (args) {
+  const result = (function () {
   const clean = value => String(value || '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim();
   const folded = value => clean(value).toLowerCase().replace(/[\s·_-]/g, '');
   const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
@@ -17,7 +18,7 @@
   if(args.store===2&&location.pathname==='/psnl_verification.html')return fail('需平台验证');
   if (location.protocol === 'chrome-error:' || location.hostname === 'chromewebdata' ||
       /ERR_(?:CONNECTION|PROXY|TUNNEL|NAME|TIMED_OUT|CERT_)/.test(body)) return fail('平台连接失败');
-  if (location.hostname === 'pass.1688.com' || /\/punish|\/_____tmd_____\//.test(location.pathname)) return fail('需平台验证');
+  if (location.hostname === 'pass.1688.com' || /\/(?:punish|risk_handler|_____tmd_____)(?:[\/._-]|$)/i.test(location.pathname)) return fail('需平台验证');
   if (/\/login(?:[./?]|$)|\/signin(?:[./?]|$)/i.test(location.href) || /^(login|passport|plogin)\./.test(location.hostname)) return fail('待登录');
   if (/访问验证|安全验证|滑动验证|验证码拦截/.test(document.title)) return fail('需平台验证');
   // The sold-out page may still contain fully priced cards for other goods.
@@ -28,13 +29,40 @@
     if(!mainPrices.some(e=>visible(e)&&!e.closest('aside,a[href],nav,[data-recommendations],[class*="recommend" i]')&&/[¥￥]\s*\d/.test(text(e))))
       return fail('网页提示到 App 查看价格');
   }
-  const jdProduct=args.store===0&&args.detail?document.querySelector('.product-intro .itemInfo-wrap'):null;
-  const skuName=jdProduct?.querySelector('.sku-name,.sku-name-seo') || (args.store===0&&args.detail?document.querySelector('.sku-name-seo'):null);
-  const jdTitle=skuName&&clean(skuName.innerText.split(/\n/).map(clean).filter(t=>t&&t!=='收藏').join(' '));
+  const titleJunk = /计算器|最小单价|切换企业版|网站导航|购物车|我的订单|京东商品详情|网页版商品详情|1688搜索|批发货源|源头工厂|厂家直销|点我反馈|请拖动|安全验证/;
+  const titleOk = raw => {
+    const x = clean(raw);
+    if (!x || x.length < 4 || titleJunk.test(x)) return '';
+    if (/有限公司|专营店|旗舰店|商行/.test(x) && !/订书机|订书器|鼠标|键盘|笔记本|文具|装订/.test(x)) return '';
+    return x;
+  };
+  const jsonLdName = () => {
+    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const data = JSON.parse(s.textContent || 'null');
+        const list = Array.isArray(data) ? data : [data];
+        for (const row of list) {
+          const n = titleOk(row && (row.name || (row['@type'] === 'Product' && row.alternateName)));
+          if (n) return n;
+          if (row && Array.isArray(row['@graph'])) {
+            for (const g of row['@graph']) { const n2 = titleOk(g && g.name); if (n2) return n2; }
+          }
+        }
+      } catch (_) {}
+    }
+    return '';
+  };
+  const jdProduct=args.store===0&&args.detail?document.querySelector('.product-intro .itemInfo-wrap,#itemInfo,.itemInfo-wrap'):null;
+  const skuName=jdProduct?.querySelector('.sku-name-seo,.sku-name') || (args.store===0&&args.detail?document.querySelector('.sku-name-seo,.sku-name'):null);
+  const jdTitle=skuName&&titleOk(skuName.innerText.split(/\n/).map(clean).filter(t=>t&&t!=='收藏').join(' '));
   const shopTitle=args.detail&&(args.store===2?[...document.querySelectorAll('h1,[itemprop="name"],.Vrv3bF_E .enable-select')].find(visible):
-    args.store===3?document.querySelector('.module-od-title .title-content h1,.module-od-title .title-content'):
+    args.store===3?document.querySelector('.module-od-title .title-content h1,.module-od-title .title-content,.title-text,.mod-detail-title h1'):
     args.store===1?document.querySelector('[class*="mainTitle--"]'):null);
-  const title = clean(jdTitle||shopTitle?.innerText||document.querySelector('h1')?.innerText || document.querySelector('meta[property="og:title"]')?.content || document.title);
+  const title = titleOk(jdTitle) || titleOk(shopTitle?.innerText) || jsonLdName() ||
+    titleOk(document.querySelector('[itemprop="name"]')?.getAttribute('content') || document.querySelector('[itemprop="name"]')?.innerText) ||
+    titleOk(document.querySelector('meta[property="og:title"]')?.content) ||
+    titleOk(document.querySelector('h1')?.innerText) ||
+    titleOk(document.title) || '';
   function photo(raw) {
     if (Array.isArray(raw)) raw = raw[0];
     if (raw && typeof raw === 'object') raw = raw.url || raw.contentUrl;
@@ -42,9 +70,155 @@
     try { const u = new URL(raw,location.href); return u.protocol === 'https:' ? u.href : ''; } catch (_) { return ''; }
   }
   const imgUrl = el => photo(el && (el.currentSrc || el.getAttribute('data-src') || el.src));
+  const offer1688=args.store===3&&/^(?:detail|m)\.1688\.com$/i.test(location.hostname)&&/^\/offer\/\d+\.html$/i.test(location.pathname);
+  const nonShopLabel=/^(?:(?:查看|公示|店铺|商家|企业|公司|工商|经营|卖家)(?:的)?){0,3}(?:资质(?:信息|公示)?|营业执照(?:信息|公示)?|商家信息|店铺信息|主体信息|工商(?:注册)?信息|企业(?:档案|信息|简介)|证照(?:信息|公示)|经营资质|商家档案|企业信用信息)$/;
+  const businessLabel='(?:企业名称|公司名称|营业执照名称|营业执照登记名称|经营主体名称|经营主体|登记名称|注册名称|市场主体名称|商家主体名称|经营者名称|商户名称)';
+  const sellerExcluded='aside,nav,footer,[hidden],[aria-hidden="true"],[data-recommendations],[class*="recommend" i],[data-product-card],[data-goods-card],[class*="goods-card" i],[class*="item-card" i],[class*="product-card" i]';
+  const sellerShown=e=>visible(e)&&!e.closest(sellerExcluded)&&getComputedStyle(e).opacity!=='0';
+  const controlLabel=e=>(text(e)||clean(e.getAttribute('aria-label')||e.title||(e.childElementCount===1?e.firstElementChild.alt:''))).replace(/[›»＞>\s]+$/,'');
+  const shopLabel=/^(?:进店(?:铺)?(?:逛逛)?|(?:进入|查看|访问)店铺(?:首页)?|店铺首页|进入商家|进店看看)$/;
+  const detailGate=()=>/访问异常提示|系统检测到当前访问存在异常|请完成安全验证|请拖动滑块/.test(body)?'被拦截':'';
+  const shopNameOk=(s,max)=>s.length>=2&&s.length<=max&&!/[¥￥！？!?，。；;：:<>|…]/.test(s)&&
+    !/^(?:店铺|进店|查看店铺|进入店铺|点击进入店铺|联系客服|查看资质|未取到|关注|收藏|客服|查看|联系商家)$/.test(s)&&
+    !/企业会员|会员专享|新人专享|\d\s*元|领取优惠|满减|限时抢|更多优惠|一站式采购|好评率|本店已拼/.test(s)&&!shopLabel.test(s)&&!nonShopLabel.test(s);
+  const platformDomain=[/(?:^|\.)(?:jd\.(?:com|hk|cn)|3\.cn|jingxi\.com)$/i,/(?:^|\.)(?:taobao\.(?:com|cn)|tmall\.(?:com|hk)|tb\.cn)$/i,
+    /(?:^|\.)(?:yangkeduo\.com|pinduoduo\.(?:com|net))$/i,/(?:^|\.)1688\.(?:com|cn)$/i][args.store];
+  const linked='a[href],button[data-href],[role="link"][data-href],[role="button"][data-href]';
+  const within=(scope,sel)=>[...(scope.matches?.(sel)?[scope]:[]),...scope.querySelectorAll(sel)];
+  const actionable=e=>sellerShown(e)&&!e.disabled&&(!e.form||e.type==='button');
+  const tbGate=()=>{
+    if(detailGate()||/系统检测到.{0,20}访问异常|当前访问异常|请(?:按住|向右)拖动滑块|滑动验证|验证后继续访问/.test(body))return '被拦截';
+    const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],[aria-modal="true"],iframe')].filter(sellerShown);
+    const notice=dialogs.map(e=>text(e)+' '+(e.getAttribute('title')||'')+' '+(e.getAttribute('src')||'')).join(' ');
+    if(/安全验证|滑动验证|访问验证|验证码|captcha|_____tmd_____/.test(notice))return '被拦截';
+    if(/请先登录|登录后(?:查看|才能|方可)|扫码登录|密码登录/.test(body.slice(0,300)+' '+notice)||/请(?:先)?登录/.test(notice)||
+      dialogs.some(e=>e.matches('iframe')&&/^(?:https:)?\/\/(?:login|passport)\./i.test(e.getAttribute('src')||'')))return '需登录';
+    return '';
+  };
+  const one=list=>list.length===1?list[0]:'';
+  function pageLink(e){
+    if(!e||!e.matches(linked))return '';
+    const raw=e.getAttribute('href')||e.getAttribute('data-href');
+    if(!raw)return '';
+    try{
+      const u=new URL(raw,location.href);
+      return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&platformDomain.test(u.hostname)&&u.href.split('#')[0]!==location.href.split('#')[0]?u.href:'';
+    }catch(_){return '';}
+  }
+  function shopPageLink(e){
+    const link=pageLink(e);if(!link)return '';
+    const u=new URL(link);
+    return /^(?:shop|mall)(?:[.-]|\d)/i.test(u.hostname)||(args.store===3&&/\.1688\.(?:com|cn)$/i.test(u.hostname)&&/^\/(?:page\/)?(?:index|company_profile)(?:[.\/]|$)/i.test(u.pathname))||
+      /\/(?:mall(?:_page|_info)?|shop(?:_home|_index)?|shopPage|store|vender)(?:[.\/]|$)/i.test(u.pathname)?link:'';
+  }
+  function registeredName(scope) {
+    const candidates=new Set();
+    const add=s=>{s=clean(s);if(s.length>=2&&s.length<=100&&!/[<>|*…:：]|^(?:未取到|未公示|暂无|查看|请登录|点击查看|--|统一社会信用代码|经营范围|法定代表人|登记机关)$/.test(s))candidates.add(s);};
+    const label=new RegExp('^'+businessLabel+'\\s*[:：]\\s*([^\\r\\n]+)$');
+    const bare=new RegExp('^'+businessLabel+'\\s*[:：]?$');
+    for(const e of scope.querySelectorAll('dt,th,td,label,span,div,p,li,[data-registered-company],[data-license-company-name]')){
+      if(!sellerShown(e))continue;
+      if(e.matches('[data-registered-company],[data-license-company-name]'))add(text(e).replace(new RegExp('^'+businessLabel+'\\s*[:：]\\s*'),''));
+      else {
+        if(!e.querySelector(sellerExcluded)){
+          const m=(e.innerText||'').trim().match(label);if(m)add(m[1]);
+        }
+        if(bare.test(text(e))&&sellerShown(e.nextElementSibling))add(text(e.nextElementSibling));
+      }
+    }
+    return candidates.size===1?[...candidates][0]:'';
+  }
+  function detailSeller() {
+    const [containers,names] = [
+      ['.shop-plugin,#shopInfo,.seller-infor,.J-hove-wrap,.pop-shop,.shopinfo,.shop-header,.shop-detail,[class*="shopInfo" i],[class*="shop-header" i]', '.shop-plugin .top-name,.shopName,.shop-name,.mt .name a,.seller-name,[class*="shop-name" i]'],
+      ['#shop-info,.tb-shop-info,.shop-header,[class*="shopHeader" i],[class*="shopInfo" i],[class*="sellerInfo" i],[class*="shopCard" i],[class*="shopEntrance" i]', '.tb-shop-name,.shop-name,[class*="shopName" i],[class*="sellerName" i],[class*="shopTitle" i]'],
+      ['.goods-container-v2 .IJa5396j,[data-mall-info],[data-mall-card],[data-store-info],.mall-info,.goods-mall,.mall-header,[class*="mallInfo" i],[class*="mallHeader" i],[class*="mallEntrance" i],[class*="mall-card" i],[class*="mall-section" i]', '.IJa5396j .VpqUiHdC,[data-mall-name],[data-store-name],.mall-name,.shop-name,[class*="mallName" i],[class*="shopName" i],[class*="mall-title" i]'],
+      ['.od-shop-navigation,.module-od-seller,.mod-detail-supplier,.od-company-info,.supplier-info,.shop-header,.company-header,.company-info,[class*="sellerInfo" i],[class*="supplierInfo" i],[class*="companyHeader" i]', '.shop-company-name,.shop-name,.supplier-name,.company-name a[href],.companyName a[href],[class*="shopName" i]']
+    ][args.store];
+    const precise=['.shop-plugin .top-name','[class^="shopName--"],[class*=" shopName--"]','.IJa5396j .VpqUiHdC','.od-shop-navigation .shop-company-name'][args.store];
+    const values=(scope,sel,prefix,max=100)=>[...new Set(within(scope,sel).filter(sellerShown)
+      .map(e=>text(e).replace(prefix,'')).filter(v=>v&&v.length<=max&&!/^(?:店铺|进店|查看店铺|进入店铺|点击进入店铺|联系客服|查看资质|未取到)$/.test(v)))];
+    const roots=[...document.querySelectorAll('[data-product-seller],[data-shop-header],[data-seller-header],'+containers)].filter(sellerShown);
+    // A visible named shop link can anchor a mobile layout without a known wrapper.
+    for(const a of document.querySelectorAll(linked)){
+      if(!sellerShown(a)||roots.some(root=>root.contains(a))||!shopPageLink(a)||!shopNameOk(controlLabel(a),48))continue;
+      const section=a.closest('header,[data-shop-header],[data-seller-header]')||a.parentElement;
+      if(section&&sellerShown(section)&&!section.matches('html,body,main,article')&&!section.querySelector('h1,[itemprop="price"]'))roots.push(section);
+    }
+    const sellers=new Map(), preferred=new Set();
+    for(const scope of [...new Set(roots)].filter(e=>!roots.some(other=>other!==e&&other.contains(e)))){
+      const specific=values(scope,precise,/^$/).filter(v=>shopNameOk(v,80));
+      const named=specific.length?specific:values(scope,'[data-shop-name],'+names,/^店铺名(?:称)?\s*[:：]\s*/).filter(v=>shopNameOk(v,80));
+      const links=within(scope,linked).filter(e=>actionable(e)&&!nonShopLabel.test(controlLabel(e))&&
+        (shopLabel.test(controlLabel(e))||e.matches('.od-shop-navigation .shop-company-name')?pageLink(e):shopPageLink(e)));
+      const aliases=[...new Set(links.map(controlLabel).filter(v=>shopNameOk(v,48)))];
+      const shopName=one(named.length?named:aliases);
+      const entered=links.filter(e=>shopLabel.test(controlLabel(e)));
+      const shopLinks=[...new Set((entered.length?entered:links.filter(e=>controlLabel(e)===shopName)).map(pageLink))];
+      if(args.store===0&&!shopLinks.length&&shopName){
+        const ids=attr=>[...new Set(within(scope,'['+attr+']').map(e=>e.getAttribute(attr)).filter(v=>/^[1-9]\d{0,19}$/.test(v)))];
+        const shopIds=ids('data-shop-id').concat(ids('data-shopid'));
+        const vendorIds=ids('data-vender-id').concat(ids('data-venderid'));
+        const id=one([...new Set(shopIds.length?shopIds:vendorIds)]);
+        if(id)shopLinks.push('https://mall.jd.com/index-'+id+'.html');
+      }
+      const registered=offer1688?registeredName(scope):'';
+      const factoryName=/^[\u3400-\u9fffA-Za-z0-9（）()·]{3,48}(?:制品厂|加工厂|制造厂|文具厂|工艺厂|电子厂|五金厂|服装厂|器材厂|塑料厂|机械厂|电器厂)(?:[（(]个体工商户[)）])?$/.test(shopName);
+      const supplierCaption=offer1688&&(/(?:有限责任公司|股份有限公司|集团有限公司|有限公司)$/.test(shopName)||factoryName)?shopName:'';
+      const seller={
+        ShopName:shopName,
+        ShopLink:one(shopLinks),
+        ShopKind:one(values(scope,'[data-shop-kind],.shop-type,.shop-kind,[class*="shopType--"]',/^店铺类型\s*[:：]\s*/,30)),
+        ShopBadges:values(scope,'[data-shop-badge],.shop-badge,.seller-badge,[class*="shopBadge--"]',/^认证标识\s*[:：]\s*/,30).filter(v=>!v.includes('|')).slice(0,8).join('|'),
+        SourceHint:one(values(scope,'[data-source-hint],.source-hint,.business-model',/^$/,70))
+      };
+      if(named.length>1||!named.length&&aliases.length>1||!seller.ShopName&&!seller.ShopLink&&!registered&&!supplierCaption)continue;
+      seller.DetailGate=args.store===1?tbGate():detailGate();
+      if(registered||supplierCaption){
+        seller.PlatformCompany=registered||supplierCaption;
+        const codes=new Set();
+        for(const el of scope.querySelectorAll('dt,th,td,label,span,p,li,div')){
+          if(!sellerShown(el)||el.querySelector(sellerExcluded))continue;
+          const field=text(el);
+          const m=/^统一社会信用代码\s*[:：]?\s*([A-Z0-9]{18})$/.exec(field);
+          if(m)codes.add(m[1]);
+          if(/^统一社会信用代码\s*[:：]?$/.test(field)&&el.nextElementSibling&&sellerShown(el.nextElementSibling)){
+            const code=text(el.nextElementSibling);if(/^[A-Z0-9]{18}$/.test(code))codes.add(code);
+          }
+        }
+        if(codes.size===1)seller.PlatformCreditCode=[...codes][0];
+        seller.ResolveBasis=registered?'1688商品详情店铺处可见登记主体字段':'1688商品详情可见供应商全称（未单独核验执照）';
+      }
+      const key=JSON.stringify(seller);
+      sellers.set(key,seller);
+      if(specific.length===1)preferred.add(key);
+    }
+    // Never merge data from distinct seller blocks or infer attributes from a product title or shop name.
+    const selected=preferred.size?[...preferred]:[...sellers.keys()];
+    return sellers.get(one(selected))||null;
+  }
+  if(args.sellerOnly){
+    const seller=detailSeller();
+    let status=args.store===1?tbGate():detailGate();
+    if(args.store===2&&!seller&&!status){
+      if(/(?:请先登录|登录后查看(?:店铺|商品))/.test(body.slice(0,300)))status='待登录';
+      else if(/(?:前往|打开|下载)\s*(?:拼多多\s*)?APP\s*(?:查看|进入|逛)(?:商家|店铺|商品)|(?:前往|打开)\s*(?:拼多多\s*)?APP\s*(?:查看|看)价格/i.test(body))status='平台不提供';
+      else if(/(?:店铺名称|店铺名|商家名称)\s*[：:]\s*\S/.test(body))status='选择器未命中';
+    }
+    return {seller,status};
+  }
+  const tbStatus=args.store===1?tbGate():'';
+  if(tbStatus)return {status:tbStatus==='需登录'?'待登录':'需平台验证',url:location.href,seller:args.detail?detailSeller():null};
+  if(detailGate())return {status:'需平台验证',url:location.href,seller:args.detail?detailSeller():null};
   if (args.detail) {
     const hero = document.querySelector('[itemprop="image"],#spec-img,[class*="mainPic"] img,[class*="mainImage"] img');
-    let selected = {title,url:location.href,image:photo(document.querySelector('meta[property="og:image"]')?.content) || imgUrl(hero)};
+    // The 1688 SKU price branch returns before JSON-LD parsing. Read the
+    // current offer's gallery here, excluding shop logos and recommendation cards.
+    const gallery=offer1688?document.querySelectorAll('.module-od-picture-gallery .od-gallery-preview .od-gallery-list'):[];
+    const cover=gallery.length===1?imgUrl(gallery[0].querySelector('li img.preview-img')):'';
+    let selected = {title,url:location.href,image:cover || photo(document.querySelector('meta[property="og:image"]')?.content) || imgUrl(hero),seller:detailSeller()};
+    if(offer1688&&args.shortlist&&/商品已售罄|该商品已下架|商品已失效|该商品不存在|商品已删除|此商品已下架/.test(body.slice(0,900)))
+      return {...selected,status:'商品不可售'};
     if(args.store===1){
       const options=[...document.querySelectorAll('[class*="valueItem--"]')].filter(visible);
       const groups=new Set(options.map(o=>o.parentElement));
@@ -56,18 +230,48 @@
     if(args.store===3&&document.querySelector('.od-price-container')){
       const box=document.querySelector('.od-price-container');
       const minima=[...text(box).matchAll(/(\d+)\s*(?:个|件|套|只|支|盒|瓶)?\s*(?:起批|起订)/g)].map(m=>Number(m[1]));
-      const rows=[...document.querySelectorAll('.expand-view-list .expand-view-item')].filter(visible);
+      const rows=[...document.querySelectorAll('.expand-view-list .expand-view-item')].filter(r=>visible(r)&&
+        (!args.shortlist||!r.closest('aside,footer,[class*="recommend" i],[class*="related-offer" i]')));
+      // A comparison of suppliers may show visible SKU price ranges before
+      // a specification has been chosen. Never promote such a range to amount.
+      if(args.shortlist&&(!offer1688||!visible(box)||box.closest('aside,footer,[class*="recommend" i]')))
+        return {...selected,status:'请核对规格价'};
+      if(args.shortlist&&offer1688){
+        const s=text(box).replace(/(\d)\s*\.\s*(\d)/g,'$1.$2');
+        const moq=s.match(/(\d{1,7}\s*(?:件|个|套|只|支|盒|瓶|包|台|双|米|斤|千克|公斤|箱|本|把|条|对|pcs)?)\s*(?:起批|起订)/i);
+        const minimum=moq?moq[1].replace(/\s/g,''):'';
+        const values=[], active=rows.filter(r=>!/已售罄|缺货|无货|库存\s*0(?!\d)/.test(text(r)));
+        if(rows.length&&!active.length)return {...selected,status:'商品不可售'};
+        for(const row of active){
+          const fields=[...row.querySelectorAll('.item-price-stock')].filter(e=>visible(e)&&/^[¥￥]/.test(text(e)));
+          const amount=fields.length===1&&singlePrice(text(fields[0]));
+          if(amount)values.push(Number(amount));
+        }
+        if(values.length&&values.length===active.length&&!/阶梯价|混批价|预售价|定金/.test(s)){
+          selected.hint={low:String(Math.min(...values)),high:String(Math.max(...values)),kind:'可见规格',minimum};
+        }else if(!rows.length&&!/运费|定金|预付|划线价|原价|满\s*\d+\s*减/.test(s)){
+          const m=[...s.matchAll(/[¥￥]\s*(\d+(?:\.\d{1,2})?)(?![\d.,])(?:\s*[-~～至]\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)(?![\d.,]))?/g)];
+          if(m.length===1&&numeric(m[0][1])&&(!m[0][2]||numeric(m[0][2])&&+m[0][2]>=+m[0][1])){
+            const kind=/新人|新客/.test(s)?'详情新人价':/券后|会员|活动|首单|到手/.test(s)?'详情活动价':/元?\s*起(?!批|订)/.test(s)?'详情起价':'详情标价';
+            selected.hint={low:m[0][1],high:m[0][2]||'',kind,minimum};
+          }
+          return {...selected,status:'请核对规格价'};
+        }
+      }
       const wanted=folded(args.terms+' '+(args.spec||''));
       const matches=rows.filter(row=>{const label=folded(text(row.firstElementChild));return label&&wanted.includes(label);});
       if(rows.length){
         if(minima.length!==1||minima[0]>(args.quantity||1)||matches.length!==1||/阶梯价|混批价/.test(text(box)))return {...selected,status:'请核对规格价'};
-        const row=matches[0], field=[...row.querySelectorAll('.item-price-stock')].filter(e=>/^[¥￥]/.test(text(e)));
+        const row=matches[0], field=[...row.querySelectorAll('.item-price-stock')].filter(e=>(!args.shortlist||visible(e))&&/^[¥￥]/.test(text(e)));
+        if(args.shortlist&&/已售罄|缺货|无货|预售价|定金/.test(text(row)+' '+text(box)))return {...selected,status:'请核对规格价'};
         const stock=text(row).match(/库存\s*(\d+)/);
         const price=field.length===1&&singlePrice(text(field[0]));
         if(price&&(!stock||Number(stock[1])>=(args.quantity||1)))return {...selected,status:'详情参考',amount:price,variant:text(row.firstElementChild)};
         return {...selected,status:'请核对规格价'};
       }
     }
+    // Never borrow a recommended offer or an aggregate schema price for the supplier table.
+    if(args.shortlist&&args.store===3)return {...selected,status:'请核对规格价'};
     const tags = [...document.querySelectorAll('script[type="application/ld+json"]')];
     const products=[];
     for (const tag of tags) {
@@ -126,7 +330,7 @@
       return images.map(e=>clean(e.alt||e.getAttribute('aria-label'))).join(' ');
     }
     if(item) {
-      selected.title=clean(item.name||title); selected.image=photo(item.image)||selected.image;
+      selected.title=clean(item.name||title); selected.image=cover||photo(item.image)||selected.image;
       const field = v => typeof v === 'string' || typeof v === 'number' ? clean(v) : clean(v?.name);
       const codes=[item.gtin,item.gtin8,item.gtin12,item.gtin13,item.gtin14].filter(x=>typeof x==='string'&&/^\d{8,14}$/.test(x));
       const unique=new Set(codes.map(x=>x.padStart(14,'0')));
@@ -283,7 +487,8 @@
       const content = text(box);
       if (content.length > 600) break;
       if (/港币|港元|HK\$|HKD|US\$|USD|JPY|日元/i.test(content)) continue;
-      const label = clean(anchor.title || anchor.querySelector('[class*="title" i]')?.innerText ||
+      const offerLabel=args.store===3&&(anchor.innerText||'').split(/\r?\n/).map(clean).find(t=>t.length>=6&&t.length<=160&&!/^[¥￥]|综合服务|验厂报告|回头率|采购咨询|^(?:首单|满\d|每\d)|有限公司$/.test(t));
+      const label = clean(offerLabel || anchor.title || anchor.querySelector('[class*="title" i]')?.innerText ||
         anchor.querySelector('img')?.alt || (text(anchor)||content).split(/[¥￥]/)[0]);
       if(label.length<2)continue;
       // A card may list a delivery fee as a second price, or split the fractional digits into a span.
@@ -308,4 +513,14 @@
   if(candidates.length)return {status:'搜索参考',candidates};
   if (!body || /加载中/.test(body) && body.length < 350) return fail('等待页面加载');
   return fail('待选择同款');
+  })();
+  if(!result)return result;
+  const state=result.status;
+  if(!args.sellerOnly&&!args.detail&&state!=='待登录'&&state!=='需平台验证')return result;
+  const pageType=state==='待登录'||state==='需登录'?'登录':state==='需平台验证'||state==='被拦截'?'验证':'详情';
+  const gateHeading=[...document.querySelectorAll('h1,h2,[role="heading"]')].map(e=>e.innerText)
+    .find(t=>/^(?:访问异常提示|访问受限|系统检测到当前访问存在异常|安全验证|请完成安全验证|请拖动滑块|请先登录|登录后查看)/.test((t||'').trim()));
+  const evidence=pageType==='登录'||pageType==='验证'?(gateHeading||document.title):
+    (document.querySelector('main,[role="main"]')||document.body)?.innerText;
+  return {...result,pageType,excerpt:String(evidence||'').replace(/\s+/g,' ').trim().slice(0,300)};
 })
