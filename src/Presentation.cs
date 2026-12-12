@@ -121,25 +121,32 @@ namespace TwinShop
             b.BackColor=warm?Coral:Green;b.ForeColor=Color.White;b.Font=Heavy;
             return b;
         }
-        internal static void DrawMark(object sender,PaintEventArgs e){
-            var box=(Control)sender;
-            float size=Math.Min(box.Width,box.Height)-2;
-            if(size<10)return;
-            var g=e.Graphics;var state=g.Save();
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            g.TranslateTransform((box.Width-size)/2,(box.Height-size)/2);
-            g.ScaleTransform(size/40F,size/40F);
-            using(var brush=new SolidBrush(Coral))
-            using(var tile=Round(new Rectangle(0,0,39,39),11))
-            using(var bag=Round(new Rectangle(8,13,23,18),4))
-            using(var handle=new Pen(Color.White,2.4F))
-            using(var check=new Pen(Coral,2.5F)){
-                g.FillPath(brush,tile);
-                g.DrawArc(handle,14,7,11,13,180,180);g.FillPath(Brushes.White,bag);
-                check.StartCap=check.EndCap=LineCap.Round;check.LineJoin=LineJoin.Round;
-                g.DrawLines(check,new[]{new Point(14,22),new Point(18,26),new Point(25,19)});
-            }
-            g.Restore(state);
+        // Reuse the multi-size icon in this assembly, including in portable
+        // builds. ExtractAssociatedIcon alone returns the small window icon.
+        private static readonly string AppFile=typeof(BoardStyle).Assembly.Location;
+        internal static readonly Icon AppIcon=WindowIcon();
+        private static Icon WindowIcon(){
+            try{return Icon.ExtractAssociatedIcon(AppFile);}
+            catch(ArgumentException){return null;}
+            catch(System.ComponentModel.Win32Exception){return null;}
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,ExactSpelling=true)]
+        private static extern uint PrivateExtractIconsW(string file,int index,int width,int height,
+            out IntPtr handle,out uint id,uint count,uint flags);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
+        internal static PictureBox ShoppingMark(){
+            var mark=new PictureBox{Name="ShoppingMark",AccessibleName="玉米饼饼买东西",AccessibleRole=AccessibleRole.Graphic,
+                Size=new Size(48,48),Margin=Padding.Empty,Anchor=AnchorStyles.Left,SizeMode=PictureBoxSizeMode.Zoom};
+            int size=Px(48);
+            IntPtr handle;uint id;
+            if(PrivateExtractIconsW(AppFile,0,size,size,out handle,out id,1,0)==1&&handle!=IntPtr.Zero){
+                try{using(var icon=Icon.FromHandle(handle))mark.Image=icon.ToBitmap();}
+                finally{DestroyIcon(handle);}
+            }else if(AppIcon!=null)mark.Image=AppIcon.ToBitmap();
+            Surface(mark,Color.White,Color.White,15);
+            mark.Disposed+=delegate{if(mark.Image!=null)mark.Image.Dispose();};
+            return mark;
         }
     }
 

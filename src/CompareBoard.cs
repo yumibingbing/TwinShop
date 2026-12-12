@@ -65,16 +65,15 @@ namespace TwinShop
             references=sources;this.companies=companies??new SellerLookup();root=folder;activeRoutes=routes;savedRoutes=routes;phones=Phones.Load(root);
             this.companies.AttachRegistry(this,root);
             Text="同屏比价 · 1688 找厂与四站比价";Font=Ui.Body;BackColor=BoardStyle.Paper;StartPosition=FormStartPosition.CenterScreen;
-            try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            Icon=BoardStyle.AppIcon;
             SuspendLayout();AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
             MinimumSize=new Size(1020,620);Size=new Size(1390,872);
             var page=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(18,4,18,3)};
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             foreach(int h in new[]{58,60}) page.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
             page.RowStyles.Add(new RowStyle(SizeType.Percent,100));page.RowStyles.Add(new RowStyle(SizeType.Absolute,29));Controls.Add(page);
-            var top=Ui.Row();Ui.Fixed(top,49);Ui.Flex(top);Ui.Fixed(top,100);Ui.Fixed(top,105);Ui.Fixed(top,100);Ui.Fixed(top,122);Ui.Fixed(top,114);
-            var mark=new Panel{Size=new Size(39,39),Margin=Padding.Empty,Anchor=AnchorStyles.Left};
-            mark.Paint+=BoardStyle.DrawMark;top.Controls.Add(mark,0,0);
+            var top=Ui.Row();Ui.Fixed(top,57);Ui.Flex(top);Ui.Fixed(top,100);Ui.Fixed(top,105);Ui.Fixed(top,100);Ui.Fixed(top,122);Ui.Fixed(top,114);
+            top.Controls.Add(BoardStyle.ShoppingMark(),0,0);
             var brand=BoardStyle.Label("同屏比价",BoardStyle.Text,new Font(Ui.Body.FontFamily,17,FontStyle.Bold));top.Controls.Add(brand,1,0);
             var restore=BoardStyle.Button("上次比价",92,delegate{RestoreComparison();});restore.Name="LastComparison";
             top.Controls.Add(restore,2,0);

@@ -22,7 +22,7 @@ namespace TwinShop
 
         internal MarketWorkspace(CompareBoard board,string folder,Routes network)
         {
-            owner=board;root=folder;routes=network; Text="四站网页 · 同屏比价"; Font=Ui.Body;
+            owner=board;root=folder;routes=network; Text="四站网页 · 同屏比价";Icon=BoardStyle.AppIcon; Font=Ui.Body;
             StartPosition=FormStartPosition.CenterScreen; Size=new Size(1340,850); MinimumSize=new Size(900,590);
             BackColor=Ui.Canvas;
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(8)};

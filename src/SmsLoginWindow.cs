@@ -25,7 +25,7 @@ namespace TwinShop
         private static readonly string[] keys={"jdA","jdB","tbA","tbB","pddA","pddB","1688A","1688B"};
         internal SmsLoginWindow(string folder,Routes routes,string[] args){
             root=folder;phones=Phones.Load(root);
-            Text="同屏比价 · 四站双账号集中登录";Font=Ui.Body;MinimumSize=new Size(1080,680);Size=new Size(1350,820);
+            Text="同屏比价 · 四站双账号集中登录";Icon=BoardStyle.AppIcon;Font=Ui.Body;MinimumSize=new Size(1080,680);Size=new Size(1350,820);
             StartPosition=FormStartPosition.CenterScreen;
             string select=args.FirstOrDefault(x=>x.StartsWith("--request=",StringComparison.Ordinal))??"";
             var requested=select.Length==0?new string[0]:select.Substring(10).Split(',');
